@@ -2,7 +2,7 @@
 // @id              aero-explorer-menus
 // @name            Aero Explorer Menus
 // @description     Desktop acrylic for modern desktop and File Explorer menus with optional DWMBlurGlass tint
-// @version         0.1.0
+// @version         0.1.5
 // @author          Stephen Blake, based on Windows 11 File Explorer Styler by m417z
 // @github          https://github.com/stephenrblake
 // @homepage        https://github.com/stephenrblake/aero-explorer-menus
@@ -2673,6 +2673,7 @@ struct ElementCustomizationStateForVisualStateGroup {
 };
 
 struct ElementCustomizationState {
+    std::shared_ptr<struct ExplorerOverflowGlass> overflowGlass;
     winrt::weak_ref<FrameworkElement> element;
 
     // Scores how close each capture of a style variable is to this element.
@@ -5973,6 +5974,109 @@ static winrt::Windows::UI::Color ReadMenuTint(PCWSTR path, bool dark) {
     return tint;
 }
 
+// CommandBar overflow lives in a separate WinUI island. The stock Popup
+// backdrop is displaced by the island's vertical offset in File Explorer.
+// Limit acrylic to the visible presenter, excluding the animation gutter.
+struct ExplorerOverflowGlass {
+    FrameworkElement::LayoutUpdated_revoker layout;
+    FrameworkElement::Unloaded_revoker unloaded;
+    HWND window{};
+    RECT applied{};
+    using SetAttr = BOOL(WINAPI*)(HWND, void*);
+
+    static bool Accent(HWND hwnd, int mode, DWORD color) {
+        struct Policy { int state; int flags; DWORD tint; int animation; } policy{mode, 0, color, 0};
+        struct Data { DWORD attribute; void* data; SIZE_T size; } data{19, &policy, sizeof(policy)};
+        static auto set = reinterpret_cast<SetAttr>(GetProcAddress(
+            GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"));
+        return set && set(hwnd, &data);
+    }
+    bool updating{};
+    void Clear() noexcept {
+        if (auto glass=std::exchange(window,nullptr)) {
+            if (IsWindow(glass) && GetWindowThreadProcessId(glass,nullptr)==GetCurrentThreadId() &&
+                GetPropW(glass,L"AeroExplorerMenus.Overflow")==this) {
+                RemovePropW(glass,L"AeroExplorerMenus.Overflow");
+                DestroyWindow(glass);
+            }
+        }
+    }
+    ~ExplorerOverflowGlass() { Clear(); }
+
+    void Update(FrameworkElement const& grid) {
+        if (!grid || !grid.IsLoaded() || grid.ActualWidth() < 1 || grid.ActualHeight() < 1) return;
+        auto scale = grid.XamlRoot().RasterizationScale();
+        auto pt = grid.TransformToVisual(nullptr).TransformPoint({0,0});
+        struct Bounds {
+            LONG w,h,x,y;
+            HWND hwnd{};
+            RECT rect{};
+            int matches{};
+        } b{lround(grid.ActualWidth()*scale),lround(grid.ActualHeight()*scale),
+            lround(pt.X*scale),lround(pt.Y*scale)};
+        EnumThreadWindows(GetCurrentThreadId(), [](HWND candidate, LPARAM context)->BOOL {
+            auto& b = *reinterpret_cast<Bounds*>(context);
+            wchar_t name[80]{};
+            RECT r{};
+            if (!IsWindowVisible(candidate) || !GetWindowRect(candidate,&r) ||
+                !GetClassNameW(candidate,name,ARRAYSIZE(name)) ||
+                wcscmp(name,L"Microsoft.UI.Content.PopupWindowSiteBridge")) return TRUE;
+            auto owner = GetAncestor(candidate,GA_ROOTOWNER);
+            wchar_t ownerClass[80]{};
+            GetClassNameW(owner,ownerClass,ARRAYSIZE(ownerClass));
+            if (wcscmp(ownerClass,L"CabinetWClass")) return TRUE;
+            POINT p{b.x,b.y};
+            if (!ClientToScreen(owner,&p)) return TRUE;
+            LONG pad = (r.right-r.left-b.w)/2;
+            LONG top = p.y-r.top;
+            int unit = GetDpiForWindow(candidate);
+            int tol = MulDiv(6,unit,96);
+            if (pad<0 || pad>MulDiv(40,unit,96) || abs(r.left+pad-p.x)>tol ||
+                top < -tol || top+b.h > r.bottom-r.top+tol) return TRUE;
+            LONG maxTop = r.bottom-r.top-b.h;
+            if (maxTop<0) return TRUE;
+            LONG shadow = MulDiv(2,unit,96);
+            if (abs(top-shadow)<=tol && maxTop>=shadow) top=shadow;
+            top=std::clamp(top,0L,maxTop);
+            b.rect={pad,top,pad+b.w,top+b.h};
+            b.hwnd=candidate;
+            ++b.matches;
+            return TRUE;
+        }, reinterpret_cast<LPARAM>(&b));
+        if (updating) return;
+        updating=true;
+        struct Reset { bool& value; ~Reset(){ value=false; } } reset{updating};
+        RECT host{};
+        if (b.matches!=1 || !GetWindowRect(b.hwnd,&host)) { Clear(); return; }
+        OffsetRect(&b.rect,host.left,host.top);
+        if (window && IsWindow(window) && EqualRect(&applied,&b.rect)) return;
+        Clear();
+        string_setting_unique_ptr path(Wh_GetStringSetting(L"dwmBlurGlassConfig"));
+        auto c=ReadMenuTint(path.get(),grid.ActualTheme()==ElementTheme::Dark);
+        DWORD color=RGB(c.R,c.G,c.B) | (DWORD(c.A)<<24);
+        auto r=b.rect;
+        // An owned, input-transparent surface directly below the popup keeps
+        // DWM out of WinUI's invisible animation and shadow margins.
+        HWND glass=CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TRANSPARENT |
+            WS_EX_TOOLWINDOW | WS_EX_NOREDIRECTIONBITMAP, L"Static", L"",
+            WS_POPUP | WS_DISABLED | SS_OWNERDRAW,
+            r.left,r.top,b.w,b.h,GetAncestor(b.hwnd,GA_ROOTOWNER),
+            nullptr,GetModuleHandleW(nullptr),nullptr);
+        if (!glass) return;
+        if (!SetPropW(glass,L"AeroExplorerMenus.Overflow",this)) {
+            DestroyWindow(glass);
+            return;
+        }
+        window=glass;
+        applied=r;
+        DWM_WINDOW_CORNER_PREFERENCE corners=DWMWCP_ROUND;
+        DwmSetWindowAttribute(glass,DWMWA_WINDOW_CORNER_PREFERENCE,&corners,sizeof(corners));
+        if (!Accent(glass,4,color) ||
+            !SetWindowPos(glass,b.hwnd,r.left,r.top,b.w,b.h,
+                SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_SHOWWINDOW)) Clear();
+    }
+};
+
 struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
     using Target = muc::ICompositionSupportsSystemBackdrop;
     using Controller = desktopMenu::DesktopAcrylicController;
@@ -9092,6 +9196,18 @@ void ApplyCustomizations(ElementId elementId,
     }
 
     elementCustomizationState.element = element;
+    if (element.Name() == L"SecondaryItemsControlShadowWrapper" &&
+        !winrt::Windows::UI::ViewManagement::AccessibilitySettings().HighContrast()) {
+        auto glass = std::make_shared<ExplorerOverflowGlass>();
+        auto weak = std::weak_ptr<ExplorerOverflowGlass>(glass);
+        glass->layout = element.LayoutUpdated(winrt::auto_revoke,
+            [weak, grid=winrt::make_weak(element)](auto&&,auto&&) {
+                try { if (auto g=weak.lock()) g->Update(grid.get()); } catch (...) {}
+            });
+        glass->unloaded = element.Unloaded(winrt::auto_revoke,
+            [weak](auto&&,auto&&) { if (auto g=weak.lock()) g->Clear(); });
+        elementCustomizationState.overflowGlass=std::move(glass);
+    }
     elementCustomizationState.perVisualStateGroup.clear();
 
     // Elements that neither capture nor consume a variable pay nothing. The
@@ -10186,6 +10302,7 @@ void ProcessAllStylesFromSettings() {
         desktopMenu::DesktopAcrylicController::IsSupported()) {
         AddElementCustomizationRules(
             L"Grid#OuterOverflowContentRootV2 > Grid#OverflowContentRoot > CommandBarOverflowPresenter#SecondaryItemsControl > Grid#LayoutRoot, "
+            L"Grid#SecondaryItemsControlShadowWrapper, Grid#SecondaryItemsControlShadowWrapper > CommandBarOverflowPresenter#SecondaryItemsControl > Grid#LayoutRoot, "
             L"MenuFlyoutPresenter > Border, MenuFlyoutPresenter, "
             L"Microsoft.UI.Xaml.Controls.Primitives.CommandBarFlyoutCommandBar > Grid#LayoutRoot > Grid#OuterContentRoot > Grid#ContentRoot > Grid#PrimaryItemsRoot",
             {L"Background=Transparent"});

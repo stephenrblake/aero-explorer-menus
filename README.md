@@ -2,6 +2,8 @@
 
 A Windhawk mod for Windows 11 x64 that gives the modern desktop and File Explorer right-click menus a blurred background. The command strip, menu list and submenus such as **View** share a tint, even when focus moves between them.
 
+The **…** menu on the Explorer toolbar uses a separate blur surface. It follows the menu size and leaves the extra space Windows reserves for shadows and animation clear. It reads the same light or dark tint as the context menus.
+
 ## Install
 
 1. Install [Windhawk](https://windhawk.net/). Enable **Transparency effects** in Windows Settings under **Personalization → Colors**.
