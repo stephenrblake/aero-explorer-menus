@@ -2,7 +2,7 @@
 // @id              aero-explorer-menus
 // @name            Aero Explorer Menus
 // @description     Acrylic context menus with DWMBlurGlass tint and an optional full-window Explorer Glass theme
-// @version         0.3.1
+// @version         0.3.3
 // @author          Stephen Blake, based on Windows 11 File Explorer Styler by m417z
 // @github          https://github.com/stephenrblake
 // @homepage        https://github.com/stephenrblake/aero-explorer-menus
@@ -6143,6 +6143,19 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
     }
     ~AeroMenuBackdrop() { StopSharing(); }
 
+    // Plain blur has no acrylic noise layer or extra theme luminosity.
+    // Keep the configured tint in the two matching composition color brushes.
+    static bool EnableSharedBlur(HWND hwnd) {
+        struct Policy { int state, flags; DWORD tint; int animation; };
+        struct Data { DWORD attribute; void* data; SIZE_T size; };
+        using SetAttr = BOOL(WINAPI*)(HWND, Data*);
+        static auto set = reinterpret_cast<SetAttr>(GetProcAddress(
+            GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"));
+        Policy policy{3, 0, 0, 0};
+        Data data{19, &policy, sizeof(policy)};
+        return set && set(hwnd, &data);
+    }
+
     void SyncSurface() noexcept {
         if (updating) return;
         updating=true;
@@ -6157,7 +6170,13 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
             }
             if (glass && GetPropW(glass,tag)!=this) ResetSurface();
             if (glass && under==pair.below && EqualRect(&last,&pair.bounds) &&
-                IsWindowVisible(glass)) return;
+                IsWindowVisible(glass)) {
+                // A Windows theme transition can reattach the original acrylic.
+                for (auto& [target,fill] : fills) {
+                    if (target.SystemBackdrop()!=fill) target.SystemBackdrop(fill);
+                }
+                return;
+            }
             if (!glass) {
                 // A stock, non-activating window has no mod WndProc to outlive
                 // the DLL. It stays behind the two real, interactive popups.
@@ -6170,15 +6189,13 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
                     DestroyWindow(std::exchange(glass,nullptr));
                     return;
                 }
-                int kind=4,corner=2;
+                int corner=2;
                 DWORD noBorder=0xfffffffe;
                 BOOL dark=ExplorerUsesDarkTheme();
                 DwmSetWindowAttribute(glass,20,&dark,sizeof(dark));
                 DwmSetWindowAttribute(glass,33,&corner,sizeof(corner));
                 DwmSetWindowAttribute(glass,34,&noBorder,sizeof(noBorder));
-                MARGINS margins{-1};
-                if (FAILED(DwmSetWindowAttribute(glass,38,&kind,sizeof(kind))) ||
-                    FAILED(DwmExtendFrameIntoClientArea(glass,&margins))) {
+                if (!EnableSharedBlur(glass)) {
                     StopSharing();
                     return;
                 }
@@ -6186,9 +6203,8 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
                     auto brush=target.SystemBackdrop();
                     if (!brush) { ResetSurface(); return; }
                     saved.emplace(target,brush);
-                    auto tint=UseExplorerLightFill() ? winrt::Windows::UI::Color{0,0,0,0}
-                                                    : ReadMenuTint(configPath.c_str(),dark);
-                    fills.emplace(target,brush.Compositor().CreateColorBrush(tint));
+                    auto color=ReadMenuTint(configPath.c_str(),dark);
+                    fills.emplace(target,brush.Compositor().CreateColorBrush(color));
                 }
             }
             auto r=pair.bounds;
@@ -6254,7 +6270,7 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
         controller.TintColor(Color{255,tint.R,tint.G,tint.B});
         // On a glass Explorer window, composite the tint in XAML once.
         // Acrylic's luminosity blend otherwise grays the window underneath.
-        const bool separateFill = UseExplorerLightFill();
+        const bool separateFill = UseExplorerLightFill() && !command.get();
         controller.TintOpacity(separateFill ? 0.f : tint.A / 255.f);
         controller.LuminosityOpacity(separateFill ? 0.f : ReadMenuLuminosity(configPath.c_str()));
         controller.FallbackColor(dark ? Color{255,32,32,32} : Color{255,243,243,243});
@@ -9333,7 +9349,8 @@ void ApplyCustomizations(ElementId elementId,
                 parent.Name() == L"ContentRoot";
             const bool submenu = parent && parent.try_as<muxc::MenuFlyoutPresenter>() &&
                 element.try_as<muxc::Border>();
-            if ((menuList || strip || submenu) && UseExplorerLightFill() &&
+            if ((submenu || ((menuList || strip) && Wh_GetIntSetting(L"disableSharedMenuGlass"))) &&
+                UseExplorerLightFill() &&
                 desktopMenu::DesktopAcrylicController::IsSupported() &&
                 !winrt::Windows::UI::ViewManagement::AccessibilitySettings().HighContrast()) {
                 string_setting_unique_ptr path(Wh_GetStringSetting(L"dwmBlurGlassConfig"));
@@ -10461,6 +10478,27 @@ void ProcessAllStylesFromSettings() {
         AddElementCustomizationRules(
             L"Microsoft.UI.Xaml.Controls.Primitives.CommandBarFlyoutCommandBar > Grid#LayoutRoot > Grid#OuterContentRoot > Grid#ContentRoot > Grid#PrimaryItemsRoot",
             {L"Background=Transparent", L"BorderThickness=0", L"BorderBrush=Transparent"});
+        AddElementCustomizationRules(
+            L"Grid#OuterOverflowContentRootV2 > Grid#OverflowContentRoot > CommandBarOverflowPresenter#SecondaryItemsControl > Grid#LayoutRoot",
+            {L"BorderThickness=0", L"BorderBrush=Transparent"});
+        // The template also puts DesktopAcrylicTransparentBrush on the two
+        // parent grids. Its own blur and stroke split the shared surface.
+        if (!Wh_GetIntSetting(L"disableSharedMenuGlass")) {
+            AddElementCustomizationRules(
+                L"Microsoft.UI.Xaml.Controls.Primitives.CommandBarFlyoutCommandBar > Grid#LayoutRoot > Grid#OuterContentRoot > Grid#ContentRoot, "
+                L"Grid#OuterOverflowContentRootV2 > Grid#OverflowContentRoot",
+                {L"Background=Transparent", L"BorderThickness=0", L"BorderBrush=Transparent"});
+        }
+        // Paint only the facing edge on the empty backdrop grid. Changing the
+        // command grid's border would also move its buttons and change its size.
+        if (!Wh_GetIntSetting(L"disableSharedMenuGlass")) {
+            AddElementCustomizationRules(
+                L"Microsoft.UI.Xaml.Controls.Primitives.CommandBarFlyoutCommandBar > Grid#LayoutRoot@ExpansionStates > Grid#OuterContentRoot > Grid#ContentRoot > Grid#PrimaryItemsSystemBackdropRoot",
+                {L"BorderBrush:=<SolidColorBrush Color=\"{ThemeResource SystemBaseHighColor}\" Opacity=\"0.10\"/>",
+                 L"BorderThickness=0,0,0,1",
+                 L"BorderThickness@ExpandedDown=0,0,0,1",
+                 L"BorderThickness@ExpandedUp=0,1,0,0"});
+        }
     }
     const Theme* theme = GetSelectedTheme();
 

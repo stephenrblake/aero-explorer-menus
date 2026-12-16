@@ -6,9 +6,9 @@ The **…** menu on the Explorer toolbar keeps its native Windows appearance. Wh
 
 ## Shared menu glass
 
-The file commands and the menu list use a single DWM acrylic surface behind both Windows popups. The mod checks their alignment and shadow margins before switching from the separate WinUI backdrops. Submenus keep their own glass. If the popups do not match, the original backdrops stay in use.
+The file commands and the menu list use a single DWM blur surface behind both Windows popups. The mod checks their alignment and shadow margins before switching from the separate WinUI backdrops. Submenus keep their own glass. If the popups do not match, the original backdrops stay in use.
 
-To return to separate blur regions, turn on **Use separate context menu backdrops**. Close open menus before changing settings. The shared surface uses the Windows transient backdrop, so its brightness can differ from the individual menu backdrops.
+To return to separate blur regions, turn on **Use separate context menu backdrops**. Close open menus before changing settings. The shared surface uses plain blur to avoid acrylic grain. Both sections use the same DWMBlurGlass tint, with a thin separator at the join.
 
 ## Install
 
@@ -29,7 +29,7 @@ The preset corresponds to [ExplorerBlurMica](https://github.com/Maplespe/Explore
 
 In the mod settings, set **DWMBlurGlass config.ini** to the full path of your DWMBlurGlass `data\config.ini`. Apply the setting once. After changing colors in DWMBlurGlass, close and reopen the menu.
 
-The mod follows the Windows app theme and reads `activeBlendColor` in light mode and `activeBlendColorDark` in dark mode from the local file. With `useAccentColor=true`, it uses the Windows accent and keeps the configured opacity. It also reads `luminosityOpacity` when present. The mod never writes to the file. The File Explorer window itself uses the original File Explorer Styler background effect selected in settings.
+The mod follows the Windows app theme and reads `activeBlendColor` in light mode and `activeBlendColorDark` in dark mode from the local file. With `useAccentColor=true`, it uses the Windows accent and keeps the configured opacity. Separate acrylic backdrops also read `luminosityOpacity` when present. The mod never writes to the file. The File Explorer window itself uses the original File Explorer Styler background effect selected in settings.
 
 If you prefer DWMBlurGlass to supply the window glass directly, choose **None** for the translucent background effect and **Entire window** for the region. This overrides the preset's Mica backdrop. In light mode, the mod draws the context menu tint over the blur and uses a translucent white highlight for column headings. Windows desktop acrylic adds its own luminosity and texture, so the same tint can look different over different backgrounds.
 
