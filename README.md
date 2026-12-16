@@ -12,46 +12,22 @@ To return to separate blur regions, turn on **Use separate context menu backdrop
 
 ## Install
 
-1. Install [Windhawk](https://windhawk.net/). Enable **Transparency effects** in Windows Settings under **Personalization → Colors**.
-2. If you use **Windows 11 File Explorer Styler**, save your settings and disable it before enabling this fork. Both use the same Explorer XAML diagnostics connection.
-3. In Windhawk, choose **Create a new mod**, replace the template with the complete [source file](aero-explorer-menus.wh.cpp), then compile and enable it.
-4. Right-click the desktop and open **View** to check both menu levels.
+1. Install [Windhawk](https://windhawk.net/) on Windows 11 x64 and enable Windows transparency effects.
+2. Create a new mod from [aero-explorer-menus.wh.cpp](aero-explorer-menus.wh.cpp), compile it and enable it. Close any open context menus before updating.
+3. Right-click a file, then right-click the desktop and open **View**. The first menu may appear before Windhawk finishes fetching WinUI symbols. Reopen it after the download.
 
-## Use Explorer Glass
+Version 0.4 separates the menu code from Explorer window styling. The mod looks for WinUI flyout presenters in Explorer and leaves the XAML Diagnostics connection free for [Windows 11 File Explorer Styler](https://windhawk.net/mods/windows-11-file-explorer-styler). It relies on Windows App Runtime symbols, which can change between Windows builds. If required hooks are unavailable, Windows keeps its native menus.
 
-For menus alone, keep **Theme** set to **None**. To give folder windows the same glass treatment, select **Explorer Glass**, set **Translucent background effect** to **Default for the selected theme**, and choose **Entire window**.
+## Optional Explorer Glass preset
 
-This preset uses standard Mica, clears the backgrounds behind the active tab, toolbar, address field, search box, Home, Gallery and scrollbars, and draws a translucent divider beside the navigation pane. It leaves file selection and text rendering to Explorer and the underlying styler.
+The [Explorer Glass preset](explorer-glass.json) belongs to Windows 11 File Explorer Styler. It selects Mica for the whole window and clears the tab, address bar, search box, command bar, Home, Gallery and details backgrounds. The stock styler controls native separators and column highlighting. Aero Explorer Menus does not change those elements.
 
-The preset corresponds to [ExplorerBlurMica](https://github.com/Maplespe/ExplorerBlurMica)'s Mica mode with `clearAddress`, `clearBarBg`, `clearWinUIBg` and `showLine` enabled. It uses the styler's own rendering code. No ExplorerBlurMica DLL is required. If switching from ExplorerBlurMica, unregister it and restart Explorer once to unload it. Running both can interfere with menu and toolbar styling.
+To use the preset, install Windows 11 File Explorer Styler and save a copy of its settings. Import the preset into **that mod**. Importing a full preset replaces existing rules. To preserve a customized setup, merge the five control styles manually and leave out any previous menu rules that would paint a second background. The preset does not require ExplorerBlurMica.
 
 ## Match DWMBlurGlass
 
-In the mod settings, set **DWMBlurGlass config.ini** to the full path of your DWMBlurGlass `data\config.ini`. Apply the setting once. After changing colors in DWMBlurGlass, close and reopen the menu.
-
-The mod follows the Windows app theme and reads `activeBlendColor` in light mode and `activeBlendColorDark` in dark mode from the local file. With `useAccentColor=true`, it uses the Windows accent and keeps the configured opacity. Separate acrylic backdrops also read `luminosityOpacity` when present. The mod never writes to the file. The File Explorer window itself uses the original File Explorer Styler background effect selected in settings.
-
-If you prefer DWMBlurGlass to supply the window glass directly, choose **None** for the translucent background effect and **Entire window** for the region. This overrides the preset's Mica backdrop. In light mode, the mod draws the context menu tint over the blur and uses a translucent white highlight for column headings. Windows desktop acrylic adds its own luminosity and texture, so the same tint can look different over different backgrounds.
-
-A blank path, missing file or invalid color uses the built-in tint of white at 23% opacity or black at 27%. DWMBlurGlass and [Windows Aero Glass](https://github.com/stephenrblake/windows-aero-glass) are optional.
-
-## Scope and troubleshooting
-
-- The mod runs in `explorer.exe`. Other Explorer flyouts using the same controls may also change. Classic **Show more options** menus, Start, Notifications and Quick Settings use different styling.
-- File Explorer Styler themes and custom rules remain available. The default menu rules leave folder views and toolbars alone.
-- Other Explorer customization tools can compete for the XAML connection. If Home, Gallery or the toolbar turns opaque over an existing glass background, try **Background=Transparent** on each of these targets in **Control styles**.
-
-```text
-Grid#HomeViewRootGrid
-FileExplorerExtensions.GalleryViewControl#GalleryViewControl > Grid
-Microsoft.UI.Xaml.Controls.Grid#GalleryRootGrid
-FileExplorerExtensions.CommandBarControl_Wave1 > Grid, Grid#CommandBarControlRootGrid
-CommandBar#FileExplorerCommandBar
-Grid#NavigationBarControlGrid
-```
-
-Close open menus before updating. To revert, disable this mod and re-enable your previous styler if you used one.
+Set **DWMBlurGlass config.ini** to the full path of the DWMBlurGlass configuration file. Reopen the menu after changing the colors. The mod reads the active light or dark blend color, the accent option and the configured opacity. Separate acrylic backdrops also read the luminosity setting. The mod does not write to this file.
 
 ## Credits and license
 
-Based on [Windows 11 File Explorer Styler 1.7.2 by m417z](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/windows-11-file-explorer-styler.wh.cpp). This fork adds native desktop acrylic controllers, transparent menu backgrounds and DWMBlurGlass tint support. Distributed under the [GNU GPL v3](LICENSE).
+Derived from [Windows 11 File Explorer Styler](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/windows-11-file-explorer-styler.wh.cpp) by m417z. The Gaussian effect code credits TranslucentTB. [Explorer Command Bar](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/explorer-command-bar.wh.cpp) documents the compatibility approach of leaving XAML Diagnostics to other mods. Distributed under the [GNU GPL v3](LICENSE).

@@ -1,0 +1,21 @@
+{
+  "theme": "",
+  "backgroundTranslucentEffect": "mica",
+  "backgroundTranslucentEffectRegion": "",
+  "xamlDiagnosticsHandling": "alert",
+  "controlStyles[0].target": "TabViewItem > Grid#LayoutRoot > Canvas > Microsoft.UI.Xaml.Shapes.Path#SelectedBackgroundPath",
+  "controlStyles[0].styles[0]": "Fill=Transparent",
+  "controlStyles[1].target": "TabViewItem > Grid#LayoutRoot > Grid#TabContainer, TabViewItem > Grid#LayoutRoot",
+  "controlStyles[1].styles[0]": "Background=Transparent",
+  "controlStyles[2].target": "FileExplorerExtensions.CommandBarControl_Wave1 > Grid, Grid#CommandBarControlRootGrid, CommandBar#FileExplorerCommandBar, Grid#NavigationBarControlGrid, Grid#HomeViewRootGrid, FileExplorerExtensions.GalleryViewControl#GalleryViewControl > Grid, Grid#GalleryRootGrid, Grid#DetailsViewControlRootGrid, StackPanel#DetailsViewThumbnail > Grid",
+  "controlStyles[2].styles[0]": "Background=Transparent",
+  "controlStyles[3].target": "Grid#FileExplorerAddressBarGrid, FileExplorerExtensions.AddressBarControl > Grid#PART_LayoutRoot, FileExplorerExtensions.AddressBarControl > Grid#PART_LayoutRoot > Grid#NormalModeGrid, AutoSuggestBox#FileExplorerSearchBox, AutoSuggestBox#PART_AutoSuggestBox, AutoSuggestBox#FileExplorerSearchBox > Grid#LayoutRoot > TextBox, AutoSuggestBox#PART_AutoSuggestBox > Grid#LayoutRoot > TextBox, Grid#FileExplorerAddressBarGrid > Grid#LayoutRoot > TextBox",
+  "controlStyles[3].styles[0]": "Background=Transparent",
+  "controlStyles[4].target": "AutoSuggestBox#FileExplorerSearchBox > Grid#LayoutRoot > TextBox > Grid@CommonStates > Border#BorderElement, AutoSuggestBox#PART_AutoSuggestBox > Grid#LayoutRoot > TextBox > Grid@CommonStates > Border#BorderElement, Grid#FileExplorerAddressBarGrid > Grid#LayoutRoot > TextBox > Grid@CommonStates > Border#BorderElement",
+  "controlStyles[4].styles[0]": "Background=Transparent",
+  "controlStyles[4].styles[1]": "Background@PointerOver=#14FFFFFF",
+  "controlStyles[4].styles[2]": "Background@Focused=#20FFFFFF",
+  "styleConstants[0]": "",
+  "themeResourceVariables[0]": "",
+  "explorerFrameContainerHeight": 0
+}
