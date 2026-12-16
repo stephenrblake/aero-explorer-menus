@@ -2,7 +2,7 @@
 
 A Windhawk mod for Windows 11 x64 that gives the modern desktop and File Explorer right-click menus a blurred background. The command strip, menu list and submenus such as **View** share a tint, even when focus moves between them.
 
-The **…** menu on the Explorer toolbar uses a separate blur surface. It follows the menu size and leaves the extra space Windows reserves for shadows and animation clear. It reads the same light or dark tint as the context menus.
+The **…** menu on the Explorer toolbar keeps its native Windows appearance. When upgrading from version 0.1.5 or 0.1.6, remove any custom control styles that target `Grid#SecondaryItemsControlShadowWrapper`.
 
 ## Install
 
@@ -15,7 +15,7 @@ The **…** menu on the Explorer toolbar uses a separate blur surface. It follow
 
 In the mod settings, set **DWMBlurGlass config.ini** to the full path of your DWMBlurGlass `data\config.ini`. Apply the setting once. After changing colors in DWMBlurGlass, close and reopen the menu.
 
-The mod reads `activeBlendColor` in light mode and `activeBlendColorDark` in dark mode from the local file. With `useAccentColor=true`, it uses the Windows accent and keeps the configured opacity. The mod never writes to the file. Windows desktop acrylic adds its own luminosity and texture, so the same tint can look different over different backgrounds.
+The mod follows the Windows app theme and reads `activeBlendColor` in light mode and `activeBlendColorDark` in dark mode from the local file. With `useAccentColor=true`, it uses the Windows accent and keeps the configured opacity. It also reads `luminosityOpacity` when present. The mod never writes to the file. The File Explorer window itself uses the original File Explorer Styler background effect selected in settings. Windows desktop acrylic adds its own luminosity and texture, so the same tint can look different over different backgrounds.
 
 A blank path, missing file or invalid color uses the built-in tint of white at 23% opacity or black at 27%. DWMBlurGlass and [Windows Aero Glass](https://github.com/stephenrblake/windows-aero-glass) are optional.
 
