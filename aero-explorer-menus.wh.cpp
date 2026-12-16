@@ -2,7 +2,7 @@
 // @id              aero-explorer-menus
 // @name            Aero Explorer Menus
 // @description     Glass for desktop and File Explorer context menus, compatible with File Explorer Styler
-// @version         0.4.0
+// @version         0.4.1
 // @author          Stephen Blake, based on Windows 11 File Explorer Styler by m417z
 // @github          https://github.com/stephenrblake
 // @homepage        https://github.com/stephenrblake/aero-explorer-menus
@@ -834,6 +834,14 @@ static void ObservePresenter(void* raw) noexcept {
     try {
         wf::IInspectable obj{nullptr};
         winrt::copy_from_abi(obj,raw);
+        // CommandBarFlyout::CreatePresenter hosts the actual command bar in
+        // FlyoutPresenter.Content. MenuFlyoutPresenter is already the control.
+        // Never change the wrapper or another kind of flyout content.
+        if (auto wrapper=obj.try_as<muxc::FlyoutPresenter>()) {
+            auto content=wrapper.Content();
+            if (!content || !content.try_as<MenuBar>()) return;
+            obj=content;
+        }
         auto bar=obj.try_as<MenuBar>();
         auto list=obj.try_as<MenuList>();
         if ((!bar && !list) || !IsExplorerThread() ||
@@ -861,7 +869,11 @@ static void ObservePresenter(void* raw) noexcept {
         menus.push_back({winrt::make_weak(e),current,backdrop});
         Wh_SetIntValue(bar?L"MenuBarProcess":L"MenuListProcess",GetCurrentProcessId());
         ClearMenuLayers(e);
-    } catch (...) {Wh_Log(L"Leaving unsupported menu native: %08X",winrt::to_hresult());}
+    } catch (...) {
+        auto hr=winrt::to_hresult();
+        Wh_SetIntValue(L"MenuPresenterError",hr);
+        Wh_Log(L"Leaving unsupported menu native: %08X",hr);
+    }
 }
 
 // Only the documented WinRT arguments cross this boundary. The private
