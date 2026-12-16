@@ -2,7 +2,7 @@
 // @id              aero-explorer-menus
 // @name            Aero Explorer Menus
 // @description     Acrylic context menus with DWMBlurGlass tint and an optional full-window Explorer Glass theme
-// @version         0.3.3
+// @version         0.3.4
 // @author          Stephen Blake, based on Windows 11 File Explorer Styler by m417z
 // @github          https://github.com/stephenrblake
 // @homepage        https://github.com/stephenrblake/aero-explorer-menus
@@ -2367,6 +2367,8 @@ using namespace std::string_view_literals;
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.System.Power.h>
 #include <winrt/Windows.UI.Composition.h>
+#include <winrt/Windows.UI.Composition.Desktop.h>
+#include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.UI.ViewManagement.h>
 
 using namespace winrt::Microsoft::UI::Xaml;
@@ -6056,6 +6058,7 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
     struct Pair {
         HWND below{};
         RECT bounds{};
+        LONG join{};
     };
 
     // The two popup HWNDs include transparent shadow gutters. Their overlap
@@ -6113,7 +6116,7 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
             bounds.right-=side;
             bounds.top+=top;
             bounds.bottom-=gutter-top;
-            result={b.hwnd,bounds};
+            result={b.hwnd,bounds,overlap.top+top};
         }
         return result;
     }
@@ -6126,6 +6129,8 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
         }
         saved.clear();
         fills.clear();
+        try { if (sharedTarget) sharedTarget.Root(nullptr); } catch (...) {}
+        sharedTarget=nullptr;
         HWND old=std::exchange(glass,nullptr);
         if (old && GetPropW(old,tag)==this) {
             RemovePropW(old,tag);
@@ -6143,18 +6148,67 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
     }
     ~AeroMenuBackdrop() { StopSharing(); }
 
-    // Plain blur has no acrylic noise layer or extra theme luminosity.
-    // Keep the configured tint in the two matching composition color brushes.
-    static bool EnableSharedBlur(HWND hwnd) {
-        struct Policy { int state, flags; DWORD tint; int animation; };
-        struct Data { DWORD attribute; void* data; SIZE_T size; };
-        using SetAttr = BOOL(WINAPI*)(HWND, Data*);
-        static auto set = reinterpret_cast<SetAttr>(GetProcAddress(
-            GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"));
-        Policy policy{3, 0, 0, 0};
-        Data data{19, &policy, sizeof(policy)};
-        return set && set(hwnd, &data);
+    using DesktopTarget = winrt::Windows::UI::Composition::Desktop::DesktopWindowTarget;
+    struct DesktopInterop : ::IUnknown {
+        virtual HRESULT STDMETHODCALLTYPE CreateDesktopWindowTarget(HWND, BOOL, void**) = 0;
+    };
+    static DesktopTarget MakeSurface(HWND window, winrt::Windows::UI::Composition::Compositor const& compositor,
+                                     winrt::Windows::UI::Color tint) {
+        namespace comp = winrt::Windows::UI::Composition;
+        constexpr GUID iid{0x29e691fa,0x4567,0x4dca,{0xb3,0x19,0xd0,0xf2,0x07,0xeb,0x68,0x07}};
+        winrt::com_ptr<DesktopInterop> interop;
+        winrt::check_hresult(compositor.as<::IUnknown>()->QueryInterface(iid,interop.put_void()));
+        BOOL enabled=TRUE;
+        winrt::check_hresult(DwmSetWindowAttribute(window,17,&enabled,sizeof(enabled)));
+        DesktopTarget target{nullptr};
+        winrt::check_hresult(interop->CreateDesktopWindowTarget(window,FALSE,winrt::put_abi(target)));
+        auto blur=winrt::make_self<GaussianBlurEffect>();
+        blur->Source=comp::CompositionEffectSourceParameter(L"Desktop");
+        blur->BlurAmount=12.f;
+        blur->BorderMode=D2D1_BORDER_MODE_HARD;
+        auto effect=compositor.CreateEffectFactory(*blur).CreateBrush();
+        effect.SetSourceParameter(L"Desktop",compositor.CreateHostBackdropBrush());
+        auto root=compositor.CreateSpriteVisual();
+        root.RelativeSizeAdjustment({1.f,1.f});
+        root.Brush(effect);
+        auto overlay=compositor.CreateSpriteVisual();
+        overlay.RelativeSizeAdjustment({1.f,1.f});
+        overlay.Brush(compositor.CreateColorBrush(tint));
+        root.Children().InsertAtTop(overlay);
+        target.Root(root);
+        return target;
     }
+
+    static void PaintEdge(DesktopTarget const& target, RECT bounds, LONG join, float scale, bool dark) {
+        namespace comp = winrt::Windows::UI::Composition;
+        auto root=target.Root().as<comp::SpriteVisual>();
+        auto compositor=root.Compositor();
+        auto overlay=root.Children().First().Current().as<comp::SpriteVisual>();
+        float w=static_cast<float>(bounds.right-bounds.left);
+        float h=static_cast<float>(bounds.bottom-bounds.top);
+        auto outline=compositor.CreateRoundedRectangleGeometry();
+        outline.Offset({0.5f,0.5f});
+        outline.Size({w-1,h-1});
+        float radius=8.f*scale-0.5f;
+        outline.CornerRadius({radius,radius});
+        auto stroke=compositor.CreateSpriteShape(outline);
+        using Color=winrt::Windows::UI::Color;
+        stroke.StrokeBrush(compositor.CreateColorBrush(dark ? Color{54,255,255,255} : Color{44,0,0,0}));
+        stroke.StrokeThickness(1.f);
+        auto frame=compositor.CreateShapeVisual();
+        frame.Size({w,h});
+        frame.Shapes().Append(stroke);
+        auto line=compositor.CreateSpriteVisual();
+        line.Size({w-2.f,1.f});
+        line.Offset({1.f,static_cast<float>(join-bounds.top-1),0.f});
+        line.Brush(compositor.CreateColorBrush(dark ? Color{38,255,255,255} : Color{28,0,0,0}));
+        overlay.Children().RemoveAll();
+        overlay.Children().InsertAtTop(frame);
+        overlay.Children().InsertAtTop(line);
+    }
+
+    DesktopTarget sharedTarget{nullptr};
+    LONG lastJoin{};
 
     void SyncSurface() noexcept {
         if (updating) return;
@@ -6169,7 +6223,7 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
                 return;
             }
             if (glass && GetPropW(glass,tag)!=this) ResetSurface();
-            if (glass && under==pair.below && EqualRect(&last,&pair.bounds) &&
+            if (glass && under==pair.below && lastJoin==pair.join && EqualRect(&last,&pair.bounds) &&
                 IsWindowVisible(glass)) {
                 // A Windows theme transition can reattach the original acrylic.
                 for (auto& [target,fill] : fills) {
@@ -6195,19 +6249,21 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
                 DwmSetWindowAttribute(glass,20,&dark,sizeof(dark));
                 DwmSetWindowAttribute(glass,33,&corner,sizeof(corner));
                 DwmSetWindowAttribute(glass,34,&noBorder,sizeof(noBorder));
-                if (!EnableSharedBlur(glass)) {
-                    StopSharing();
-                    return;
-                }
+
                 for (auto& [target,_] : controllers) {
                     auto brush=target.SystemBackdrop();
                     if (!brush) { ResetSurface(); return; }
                     saved.emplace(target,brush);
-                    auto color=ReadMenuTint(configPath.c_str(),dark);
-                    fills.emplace(target,brush.Compositor().CreateColorBrush(color));
+                    if (!sharedTarget) {
+                        sharedTarget=MakeSurface(glass,brush.Compositor(),
+                            ReadMenuTint(configPath.c_str(),dark));
+                    }
+                    fills.emplace(target,brush.Compositor().CreateColorBrush({0,0,0,0}));
                 }
             }
             auto r=pair.bounds;
+            PaintEdge(sharedTarget,r,pair.join,static_cast<float>(GetDpiForWindow(pair.below))/96.f,
+                      ExplorerUsesDarkTheme());
             if (!SetWindowPos(glass,pair.below,r.left,r.top,r.right-r.left,r.bottom-r.top,
                               SWP_NOACTIVATE|SWP_SHOWWINDOW|SWP_NOOWNERZORDER)) {
                 ResetSurface();
@@ -6216,6 +6272,8 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
             for (auto& [target,fill] : fills) target.SystemBackdrop(fill);
             under=pair.below;
             last=r;
+            lastJoin=pair.join;
+            Wh_SetIntValue(L"SharedMenuComposition",GetCurrentProcessId());
             Wh_SetIntValue(L"SharedMenuProcess",GetCurrentProcessId());
             Wh_SetIntValue(L"SharedMenuHeight",r.bottom-r.top);
         } catch (...) { StopSharing(); }
@@ -10488,16 +10546,6 @@ void ProcessAllStylesFromSettings() {
                 L"Microsoft.UI.Xaml.Controls.Primitives.CommandBarFlyoutCommandBar > Grid#LayoutRoot > Grid#OuterContentRoot > Grid#ContentRoot, "
                 L"Grid#OuterOverflowContentRootV2 > Grid#OverflowContentRoot",
                 {L"Background=Transparent", L"BorderThickness=0", L"BorderBrush=Transparent"});
-        }
-        // Paint only the facing edge on the empty backdrop grid. Changing the
-        // command grid's border would also move its buttons and change its size.
-        if (!Wh_GetIntSetting(L"disableSharedMenuGlass")) {
-            AddElementCustomizationRules(
-                L"Microsoft.UI.Xaml.Controls.Primitives.CommandBarFlyoutCommandBar > Grid#LayoutRoot@ExpansionStates > Grid#OuterContentRoot > Grid#ContentRoot > Grid#PrimaryItemsSystemBackdropRoot",
-                {L"BorderBrush:=<SolidColorBrush Color=\"{ThemeResource SystemBaseHighColor}\" Opacity=\"0.10\"/>",
-                 L"BorderThickness=0,0,0,1",
-                 L"BorderThickness@ExpandedDown=0,0,0,1",
-                 L"BorderThickness@ExpandedUp=0,1,0,0"});
         }
     }
     const Theme* theme = GetSelectedTheme();
