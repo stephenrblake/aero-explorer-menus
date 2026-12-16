@@ -1,0 +1,39 @@
+# Aero Explorer Menus
+
+A Windhawk mod for Windows 11 x64 that gives the modern desktop and File Explorer right-click menus a blurred background. The command strip, menu list and submenus such as **View** share a tint, even when focus moves between them.
+
+## Install
+
+1. Install [Windhawk](https://windhawk.net/). Enable **Transparency effects** in Windows Settings under **Personalization → Colors**.
+2. If you use **Windows 11 File Explorer Styler**, save your settings and disable it before enabling this fork. Both use the same Explorer XAML diagnostics connection.
+3. In Windhawk, choose **Create a new mod**, replace the template with the complete [source file](aero-explorer-menus.wh.cpp), then compile and enable it.
+4. Right-click the desktop and open **View** to check both menu levels.
+
+## Match DWMBlurGlass
+
+In the mod settings, set **DWMBlurGlass config.ini** to the full path of your DWMBlurGlass `data\config.ini`. Apply the setting once. After changing colors in DWMBlurGlass, close and reopen the menu.
+
+The mod reads `activeBlendColor` in light mode and `activeBlendColorDark` in dark mode from the local file. With `useAccentColor=true`, it uses the Windows accent and keeps the configured opacity. The mod never writes to the file. Windows desktop acrylic adds its own luminosity and texture, so the same tint can look different over different backgrounds.
+
+A blank path, missing file or invalid color uses the built-in tint of white at 23% opacity or black at 27%. DWMBlurGlass and [Windows Aero Glass](https://github.com/stephenrblake/windows-aero-glass) are optional.
+
+## Scope and troubleshooting
+
+- The mod runs in `explorer.exe`. Other Explorer flyouts using the same controls may also change. Classic **Show more options** menus, Start, Notifications and Quick Settings use different styling.
+- File Explorer Styler themes and custom rules remain available. The default menu rules leave folder views and toolbars alone.
+- Other Explorer customization tools can compete for the XAML connection. If Home, Gallery or the toolbar turns opaque over an existing glass background, try **Background=Transparent** on each of these targets in **Control styles**.
+
+```text
+Grid#HomeViewRootGrid
+FileExplorerExtensions.GalleryViewControl#GalleryViewControl > Grid
+Microsoft.UI.Xaml.Controls.Grid#GalleryRootGrid
+FileExplorerExtensions.CommandBarControl_Wave1 > Grid, Grid#CommandBarControlRootGrid
+CommandBar#FileExplorerCommandBar
+Grid#NavigationBarControlGrid
+```
+
+Close open menus before updating. To revert, disable this mod and re-enable your previous styler if you used one.
+
+## Credits and license
+
+Based on [Windows 11 File Explorer Styler 1.7.2 by m417z](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/windows-11-file-explorer-styler.wh.cpp). This fork adds native desktop acrylic controllers, transparent menu backgrounds and DWMBlurGlass tint support. Distributed under the [GNU GPL v3](LICENSE).
