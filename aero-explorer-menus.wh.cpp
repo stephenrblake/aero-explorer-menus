@@ -2,7 +2,7 @@
 // @id              aero-explorer-menus
 // @name            Aero Explorer Menus
 // @description     Glass for desktop and File Explorer context menus, compatible with File Explorer Styler
-// @version         0.4.1
+// @version         0.4.2
 // @author          Stephen Blake, based on Windows 11 File Explorer Styler by m417z
 // @github          https://github.com/stephenrblake
 // @homepage        https://github.com/stephenrblake/aero-explorer-menus
@@ -418,11 +418,13 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
     std::unordered_map<Target, Brush> saved;
     std::unordered_map<Target, Brush> fills;
     bool updating{};
+    bool submenu{};
     static constexpr auto tag = L"AeroMenus.SharedOwner";
     struct Pair {
         HWND below{};
         RECT bounds{};
         LONG join{};
+        LONG emptyRow{};
     };
 
     // The two popup HWNDs include transparent shadow gutters. Their overlap
@@ -480,7 +482,32 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
             bounds.right-=side;
             bounds.top+=top;
             bounds.bottom-=gutter-top;
-            result={b.hwnd,bounds,overlap.top+top};
+            LONG join=overlap.top+top;
+            LONG emptyRow=0;
+            // An empty primary popup can still reserve a full row. Only
+            // trim its glass if the measured command bar identifies one
+            // unambiguous window. Leave the real popup and its items alone.
+            LONG tolerance=lround(5*scale);
+            bool first=std::min(abs(h1-height),abs(h1+gutter-height))<=tolerance;
+            bool second=std::min(abs(h2-height),abs(h2+gutter-height))<=tolerance;
+            if (first!=second) {
+                auto commands=bar.as<muxc::Primitives::CommandBarFlyoutCommandBar>().PrimaryCommands();
+                bool visible=false;
+                for (auto const& item:commands) {
+                    if (item.try_as<muxc::AppBarSeparator>()) continue;
+                    auto element=item.try_as<FrameworkElement>();
+                    if (!element || element.Visibility()==Visibility::Visible) {
+                        visible=true;
+                        break;
+                    }
+                }
+                if (!visible) {
+                    emptyRow=first?h1:h2;
+                    if (first==(a.rect.top<b.rect.top)) bounds.top=join;
+                    else bounds.bottom=join;
+                }
+            }
+            result={b.hwnd,bounds,join,emptyRow};
         }
         return result;
     }
@@ -568,7 +595,7 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
         line.Brush(compositor.CreateColorBrush(dark ? Color{38,255,255,255} : Color{28,0,0,0}));
         overlay.Children().RemoveAll();
         overlay.Children().InsertAtTop(frame);
-        overlay.Children().InsertAtTop(line);
+        if (join>bounds.top && join<bounds.bottom) overlay.Children().InsertAtTop(line);
     }
 
     DesktopTarget sharedTarget{nullptr};
@@ -641,6 +668,8 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
             Wh_SetIntValue(L"SharedMenuComposition",GetCurrentProcessId());
             Wh_SetIntValue(L"SharedMenuProcess",GetCurrentProcessId());
             Wh_SetIntValue(L"SharedMenuHeight",r.bottom-r.top);
+            Wh_SetIntValue(L"LastMenuHeight",r.bottom-r.top);
+            Wh_SetIntValue(L"LastEmptyRow",pair.emptyRow);
         } catch (...) { StopSharing(); }
     }
     void StartSharing() noexcept {
@@ -670,8 +699,10 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
         auto config = GetDefaultSystemBackdropConfiguration(target, root);
         controller.SetSystemBackdropConfiguration(config);
         controller.Kind(desktopMenu::DesktopAcrylicKind::Thin);
+        // Attach with the final tint already set to avoid an initial
+        // transition from the default light acrylic on submenu open.
+        ApplyTint(controller, config.Theme(), root);
         if (controller.AddSystemBackdropTarget(target)) {
-            ApplyTint(controller, config.Theme(), root);
             controllers.emplace(target, controller);
             StartSharing();
             Wh_Log(L"Desktop menu acrylic connected");
@@ -693,7 +724,8 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
         controller.TintColor(Color{255,tint.R,tint.G,tint.B});
         controller.TintOpacity(tint.A / 255.f);
         controller.LuminosityOpacity(ReadMenuLuminosity(configPath.c_str()));
-        controller.FallbackColor(dark ? Color{255,32,32,32} : Color{255,243,243,243});
+        controller.FallbackColor(submenu ? tint :
+            (dark ? Color{255,32,32,32} : Color{255,243,243,243}));
     }
 
     void OnDefaultSystemBackdropConfigurationChanged(Target const& target, XamlRoot const& root) {
@@ -858,6 +890,7 @@ static void ObservePresenter(void* raw) noexcept {
             }
         }
         auto shared=winrt::make_self<AeroMenuBackdrop>();
+        shared->submenu=!!list;
         if (bar && !Wh_GetIntSetting(L"disableSharedMenuGlass"))
             shared->command=winrt::make_weak(e);
         auto backdrop=shared.as<Media::SystemBackdrop>();

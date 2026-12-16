@@ -8,7 +8,7 @@ The **…** menu on the Explorer toolbar keeps its native Windows appearance. Wh
 
 The file commands and the menu list use a single DWM blur surface behind both Windows popups. The mod checks their alignment and shadow margins before switching from the separate WinUI backdrops. Submenus keep their own glass. If the popups do not match, the original backdrops stay in use.
 
-To return to separate blur regions, turn on **Use separate context menu backdrops**. Close open menus before changing settings. The shared surface uses a Gaussian blur with no added noise texture. A single DWMBlurGlass tint covers both sections. One rounded outline follows the outer edge, with a thin separator at the join.
+To return to separate blur regions, turn on **Use separate context menu backdrops**. Close open menus before changing settings. The shared surface uses a Gaussian blur with no added noise texture. A single DWMBlurGlass tint covers both sections. One rounded outline follows the outer edge, with a thin separator between visible sections. When Windows reserves an empty command row, the glass stops at the menu list. Submenus start with the configured tint.
 
 ## Install
 
