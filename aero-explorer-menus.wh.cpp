@@ -2,7 +2,7 @@
 // @id              aero-explorer-menus
 // @name            Aero Explorer Menus
 // @description     Acrylic context menus with DWMBlurGlass tint and an optional full-window Explorer Glass theme
-// @version         0.2.4
+// @version         0.2.5
 // @author          Stephen Blake, based on Windows 11 File Explorer Styler by m417z
 // @github          https://github.com/stephenrblake
 // @homepage        https://github.com/stephenrblake/aero-explorer-menus
@@ -10272,8 +10272,7 @@ void ProcessAllStylesFromSettings() {
             L"MenuFlyoutPresenter > Border, MenuFlyoutPresenter", {L"Background=Transparent"});
         AddElementCustomizationRules(
             L"Microsoft.UI.Xaml.Controls.Primitives.CommandBarFlyoutCommandBar > Grid#LayoutRoot > Grid#OuterContentRoot > Grid#ContentRoot > Grid#PrimaryItemsRoot",
-            {L"Background=Transparent", L"BorderThickness=0,0,0,1",
-             L"BorderBrush:=<SolidColorBrush Color=\"{ThemeResource SystemBaseHighColor}\" Opacity=\"0.08\"/>"});
+            {L"Background=Transparent", L"BorderThickness=0", L"BorderBrush=Transparent"});
     }
     const Theme* theme = GetSelectedTheme();
 
