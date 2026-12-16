@@ -2,7 +2,7 @@
 // @id              aero-explorer-menus
 // @name            Aero Explorer Menus
 // @description     Desktop acrylic for modern desktop and File Explorer menus with optional DWMBlurGlass tint
-// @version         0.1.9
+// @version         0.1.10
 // @author          Stephen Blake, based on Windows 11 File Explorer Styler by m417z
 // @github          https://github.com/stephenrblake
 // @homepage        https://github.com/stephenrblake/aero-explorer-menus
@@ -5991,6 +5991,13 @@ static float ReadMenuLuminosity(PCWSTR path) {
     return end != value && !*end && opacity >= 0 && opacity <= 1 ? opacity : 0.10f;
 }
 
+thread_local HWND g_entireWindowEffectWndForThread;
+
+static bool UseExplorerLightFill() {
+    return g_entireWindowEffectWndForThread &&
+           IsWindow(g_entireWindowEffectWndForThread) && !ExplorerUsesDarkTheme();
+}
+
 struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
     using Target = muc::ICompositionSupportsSystemBackdrop;
     using Controller = desktopMenu::DesktopAcrylicController;
@@ -6029,8 +6036,11 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
         dark = ExplorerUsesDarkTheme(dark);
         auto tint = ReadMenuTint(configPath.c_str(), dark);
         controller.TintColor(Color{255,tint.R,tint.G,tint.B});
-        controller.TintOpacity(tint.A / 255.f);
-        controller.LuminosityOpacity(ReadMenuLuminosity(configPath.c_str()));
+        // On a glass Explorer window, composite the tint in XAML once.
+        // Acrylic's luminosity blend otherwise grays the window underneath.
+        const bool separateFill = UseExplorerLightFill();
+        controller.TintOpacity(separateFill ? 0.f : tint.A / 255.f);
+        controller.LuminosityOpacity(separateFill ? 0.f : ReadMenuLuminosity(configPath.c_str()));
         controller.FallbackColor(dark ? Color{255,32,32,32} : Color{255,243,243,243});
     }
 
@@ -9092,6 +9102,26 @@ void ApplyCustomizations(ElementId elementId,
             auto backdrop = winrt::make<AeroMenuBackdrop>().as<Media::SystemBackdrop>();
             resolved.overridesPerVSG[nullptr][surface][L""] = backdrop.as<wf::IInspectable>();
         }
+        if (!resolved.overridesPerVSG.empty() && g_entireWindowEffectWndForThread &&
+            (element.Name() == L"LayoutRoot" || element.Name() == L"PrimaryItemsRoot" ||
+             element.try_as<muxc::Border>())) {
+            auto parent = Media::VisualTreeHelper::GetParent(element).try_as<FrameworkElement>();
+            auto outer = parent ? Media::VisualTreeHelper::GetParent(parent).try_as<FrameworkElement>() : nullptr;
+            const bool menuList = parent && outer && element.Name() == L"LayoutRoot" &&
+                parent.Name() == L"SecondaryItemsControl" && outer.Name() == L"OverflowContentRoot";
+            const bool strip = parent && element.Name() == L"PrimaryItemsRoot" &&
+                parent.Name() == L"ContentRoot";
+            const bool submenu = parent && parent.try_as<muxc::MenuFlyoutPresenter>() &&
+                element.try_as<muxc::Border>();
+            if ((menuList || strip || submenu) && UseExplorerLightFill() &&
+                desktopMenu::DesktopAcrylicController::IsSupported() &&
+                !winrt::Windows::UI::ViewManagement::AccessibilitySettings().HighContrast()) {
+                string_setting_unique_ptr path(Wh_GetStringSetting(L"dwmBlurGlassConfig"));
+                auto fill = Media::SolidColorBrush(ReadMenuTint(path.get(), false));
+                auto property = submenu ? muxc::Border::BackgroundProperty() : muxc::Panel::BackgroundProperty();
+                resolved.overridesPerVSG[nullptr][property][L""] = fill.as<wf::IInspectable>();
+            }
+        }
     } catch (...) {
         Wh_Log(L"Desktop menu backdrop unavailable: %08X", winrt::to_hresult());
     }
@@ -10506,7 +10536,6 @@ HRESULT WINAPI DwmExtendFrameIntoClientArea_Hook(HWND hWnd,
 // channel which GDI doesn't write, so text and some theme parts are rendered
 // here with explicit alpha. The rendering is based on the Translucent Windows
 // mod.
-thread_local HWND g_entireWindowEffectWndForThread;
 
 bool IsFileExplorerWindowPart(HWND hWnd) {
     return GetTargetWindowType(GetAncestor(hWnd, GA_ROOT)) ==
@@ -11274,7 +11303,7 @@ HRESULT WINAPI DrawTextWithGlow_Hook(HDC hdcMem,
 
 struct ThemePartBitmaps {
     HDC scrollBarThumb[4];
-    HDC headerItem[2];
+    HDC headerItem[4];
 };
 
 // Theme part bitmaps are shared by the File Explorer threads, keyed by DPI.
@@ -11602,7 +11631,8 @@ bool PaintHeaderPart(HDC hdc,
     bool hot = iStateId % 3 == 2;
     float scale = dpi / 96.0f;
 
-    HDC& cached = g_themePartCache[dpi].headerItem[hot ? 0 : 1];
+    const bool light = !ExplorerUsesDarkTheme();
+    HDC& cached = g_themePartCache[dpi].headerItem[(light ? 2 : 0) + (hot ? 0 : 1)];
     if (!cached) {
         int size = 24 * scale;
         cached = CreateThemePartBitmap(
@@ -11613,7 +11643,8 @@ bool PaintHeaderPart(HDC hdc,
                 if (FAILED(g_d2dFactory->CreatePathGeometry(geometry.put())) ||
                     FAILED(geometry->Open(sink.put())) ||
                     FAILED(renderTarget->CreateSolidColorBrush(
-                        hot ? ThemePartColor(96, 144, 144, 144)
+                        light ? ThemePartColor(hot ? 38 : 54, 255, 255, 255)
+                            : hot ? ThemePartColor(96, 144, 144, 144)
                             : ThemePartColor(64, 144, 144, 144),
                         brush.put()))) {
                     return;

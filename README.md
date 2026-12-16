@@ -15,7 +15,9 @@ The **…** menu on the Explorer toolbar keeps its native Windows appearance. Wh
 
 In the mod settings, set **DWMBlurGlass config.ini** to the full path of your DWMBlurGlass `data\config.ini`. Apply the setting once. After changing colors in DWMBlurGlass, close and reopen the menu.
 
-The mod follows the Windows app theme and reads `activeBlendColor` in light mode and `activeBlendColorDark` in dark mode from the local file. With `useAccentColor=true`, it uses the Windows accent and keeps the configured opacity. It also reads `luminosityOpacity` when present. The mod never writes to the file. The File Explorer window itself uses the original File Explorer Styler background effect selected in settings. Windows desktop acrylic adds its own luminosity and texture, so the same tint can look different over different backgrounds.
+The mod follows the Windows app theme and reads `activeBlendColor` in light mode and `activeBlendColorDark` in dark mode from the local file. With `useAccentColor=true`, it uses the Windows accent and keeps the configured opacity. It also reads `luminosityOpacity` when present. The mod never writes to the file. The File Explorer window itself uses the original File Explorer Styler background effect selected in settings.
+
+If DWMBlurGlass already applies glass globally, choose **None** for the translucent background effect and **Entire window** for the region. This lets DWMBlurGlass supply the window glass without a second acrylic tint. In light mode, the mod draws the context menu tint over the blur and uses a translucent white highlight for column headings. Windows desktop acrylic adds its own luminosity and texture, so the same tint can look different over different backgrounds.
 
 A blank path, missing file or invalid color uses the built-in tint of white at 23% opacity or black at 27%. DWMBlurGlass and [Windows Aero Glass](https://github.com/stephenrblake/windows-aero-glass) are optional.
 
