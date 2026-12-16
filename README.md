@@ -4,6 +4,14 @@ A Windhawk mod for Windows 11 x64 that gives the modern desktop and File Explore
 
 The **…** menu on the Explorer toolbar keeps its native Windows appearance. When upgrading from version 0.1.5 or 0.1.6, remove any custom control styles that target `Grid#SecondaryItemsControlShadowWrapper`.
 
+## Screenshots
+
+| Desktop | File Explorer |
+| :---: | :---: |
+| ![Desktop context menu over green bamboo wallpaper](screenshots/desktop.png) | ![Folder context menu with Cut, Copy, Rename and Delete above the menu items](screenshots/explorer.png) |
+
+These screenshots show an earlier build in light mode. The tint follows your DWMBlurGlass settings.
+
 ## Shared menu glass
 
 The file commands and the menu list use a single DWM blur surface behind both Windows popups. The mod checks their alignment and shadow margins before switching from the separate WinUI backdrops. Submenus keep their own glass. If the popups do not match, the original backdrops stay in use.
