@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              aero-explorer-menus
 // @name            Aero Explorer Menus
-// @description     Desktop acrylic for modern desktop and File Explorer menus with optional DWMBlurGlass tint
-// @version         0.1.10
+// @description     Acrylic context menus with DWMBlurGlass tint and an optional full-window Explorer Glass theme
+// @version         0.2.2
 // @author          Stephen Blake, based on Windows 11 File Explorer Styler by m417z
 // @github          https://github.com/stephenrblake
 // @homepage        https://github.com/stephenrblake/aero-explorer-menus
@@ -23,6 +23,11 @@ Adds Windows desktop acrylic to modern right-click menus and submenus in
 Explorer. Disable Windows 11 File Explorer Styler before enabling this fork.
 For matching light and dark tints, set **DWMBlurGlass config.ini** to the
 full path of your DWMBlurGlass data\config.ini. Leave blank for built-in tints.
+
+Select **Explorer Glass** to use full-window Mica with clear navigation,
+toolbar and folder backgrounds. Leave the background effect at the theme
+default and choose the entire window. Disable ExplorerBlurMica before using
+this theme so that only one tool styles the Explorer window.
 
 ## Inherited File Explorer Styler options
 Customize the File Explorer with themes contributed by others or create your
@@ -366,6 +371,7 @@ Windows](https://windhawk.net/mods/translucent-windows) mod.
     in the mod details.
   $options:
   - "": None
+  - Explorer Glass: Explorer Glass
   - Translucent Explorer11: Translucent Explorer11
   - MicaBar: MicaBar
   - NoCommandBar: NoCommandBar
@@ -477,6 +483,31 @@ struct Theme {
 };
 
 // clang-format off
+
+// Use the styler's existing Mica, scrollbar and DirectUI support. Clear the
+// WinUI surfaces above it without changing tab, selection or text states.
+const Theme g_themeExplorerGlass = {{
+    ThemeTargetStyles{L"TabViewItem > Grid#LayoutRoot > Canvas > Microsoft.UI.Xaml.Shapes.Path#SelectedBackgroundPath",
+                       {L"Fill=Transparent"}},
+    ThemeTargetStyles{L"TabViewItem > Grid#LayoutRoot > Grid#TabContainer, TabViewItem > Grid#LayoutRoot",
+                       {L"Background=Transparent"}},
+    ThemeTargetStyles{L"FileExplorerExtensions.CommandBarControl_Wave1 > Grid, Grid#CommandBarControlRootGrid, "
+                       L"CommandBar#FileExplorerCommandBar, Grid#NavigationBarControlGrid, "
+                       L"Grid#HomeViewRootGrid, FileExplorerExtensions.GalleryViewControl#GalleryViewControl > Grid, "
+                       L"Grid#GalleryRootGrid, Grid#DetailsViewControlRootGrid, StackPanel#DetailsViewThumbnail > Grid",
+                       {L"Background=Transparent"}},
+    ThemeTargetStyles{L"Grid#FileExplorerAddressBarGrid, FileExplorerExtensions.AddressBarControl > Grid#PART_LayoutRoot, "
+                       L"FileExplorerExtensions.AddressBarControl > Grid#PART_LayoutRoot > Grid#NormalModeGrid, "
+                       L"AutoSuggestBox#FileExplorerSearchBox, AutoSuggestBox#PART_AutoSuggestBox, "
+                       L"AutoSuggestBox#FileExplorerSearchBox > Grid#LayoutRoot > TextBox, "
+                       L"AutoSuggestBox#PART_AutoSuggestBox > Grid#LayoutRoot > TextBox, "
+                       L"Grid#FileExplorerAddressBarGrid > Grid#LayoutRoot > TextBox",
+                       {L"Background=Transparent"}},
+    ThemeTargetStyles{L"AutoSuggestBox#FileExplorerSearchBox > Grid#LayoutRoot > TextBox > Grid@CommonStates > Border#BorderElement, "
+                       L"AutoSuggestBox#PART_AutoSuggestBox > Grid#LayoutRoot > TextBox > Grid@CommonStates > Border#BorderElement, "
+                       L"Grid#FileExplorerAddressBarGrid > Grid#LayoutRoot > TextBox > Grid@CommonStates > Border#BorderElement",
+                       {L"Background=Transparent", L"Background@PointerOver=#14FFFFFF", L"Background@Focused=#20FFFFFF"}},
+}, {}, {}, 0, BackgroundTranslucentEffect::kMica};
 
 const Theme g_themeTranslucent_Explorer11 = {{
     ThemeTargetStyles{L"FileExplorerExtensions.CommandBarControl_Wave1 > Grid, Grid#CommandBarControlRootGrid", {
@@ -1732,6 +1763,7 @@ struct {
 } g_settings;
 
 BackgroundTranslucentEffect g_themeBackgroundTranslucentEffect;
+std::atomic<bool> g_explorerGlassTheme{false};
 int g_themeExplorerFrameContainerHeight;
 
 std::atomic<bool> g_initialized;
@@ -10192,7 +10224,9 @@ void MergeResourceVariables() {
 const Theme* GetSelectedTheme() {
     PCWSTR themeName = Wh_GetStringSetting(L"theme");
     const Theme* theme = nullptr;
-    if (wcscmp(themeName, L"Translucent Explorer11") == 0) {
+    if (wcscmp(themeName, L"Explorer Glass") == 0) {
+        theme = &g_themeExplorerGlass;
+    } else if (wcscmp(themeName, L"Translucent Explorer11") == 0) {
         theme = &g_themeTranslucent_Explorer11;
     } else if (wcscmp(themeName, L"MicaBar") == 0) {
         theme = &g_themeMicaBar;
@@ -10235,9 +10269,10 @@ void ProcessAllStylesFromSettings() {
         desktopMenu::DesktopAcrylicController::IsSupported()) {
         AddElementCustomizationRules(
             L"Grid#OuterOverflowContentRootV2 > Grid#OverflowContentRoot > CommandBarOverflowPresenter#SecondaryItemsControl > Grid#LayoutRoot, "
-            L"MenuFlyoutPresenter > Border, MenuFlyoutPresenter, "
+            L"MenuFlyoutPresenter > Border, MenuFlyoutPresenter", {L"Background=Transparent"});
+        AddElementCustomizationRules(
             L"Microsoft.UI.Xaml.Controls.Primitives.CommandBarFlyoutCommandBar > Grid#LayoutRoot > Grid#OuterContentRoot > Grid#ContentRoot > Grid#PrimaryItemsRoot",
-            {L"Background=Transparent"});
+            {L"Background=Transparent", L"BorderBrush=Transparent"});
     }
     const Theme* theme = GetSelectedTheme();
 
@@ -10991,7 +11026,9 @@ BOOL WINAPI Polyline_Hook(HDC hdc, const POINT* apt, int cpt) {
     int top = apt[0].y - width / 2;
     RECT rect = {std::min(apt[0].x, apt[1].x), top,
                  std::max(apt[0].x, apt[1].x), top + width};
-    if (!FillRectWithAlpha(hdc, &rect, pen.lopnColor, 96)) {
+    const bool glass = g_explorerGlassTheme.load();
+    if (!FillRectWithAlpha(hdc, &rect, glass ? RGB(255,255,255) : pen.lopnColor,
+                           glass ? 76 : 96)) {
         return Polyline_Original(hdc, apt, cpt);
     }
 
@@ -11686,6 +11723,11 @@ bool PaintPaneSeparatorPart(HDC hdc, int iPartId, LPCRECT pRect) {
     }
 
     FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
+    if (g_explorerGlassTheme && pRect->right > pRect->left) {
+        RECT divider = *pRect;
+        divider.right = divider.left + 1;
+        FillRectWithAlpha(hdc, &divider, RGB(255,255,255), 64);
+    }
     return true;
 }
 
@@ -12503,6 +12545,7 @@ void LoadSettings() {
 
 void LoadThemeSettings() {
     const Theme* theme = GetSelectedTheme();
+    g_explorerGlassTheme = theme == &g_themeExplorerGlass;
     g_themeBackgroundTranslucentEffect =
         theme ? theme->backgroundTranslucentEffect
               : BackgroundTranslucentEffect::kDefault;

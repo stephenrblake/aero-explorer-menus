@@ -11,13 +11,21 @@ The **…** menu on the Explorer toolbar keeps its native Windows appearance. Wh
 3. In Windhawk, choose **Create a new mod**, replace the template with the complete [source file](aero-explorer-menus.wh.cpp), then compile and enable it.
 4. Right-click the desktop and open **View** to check both menu levels.
 
+## Use Explorer Glass
+
+For menus alone, keep **Theme** set to **None**. To give folder windows the same glass treatment, select **Explorer Glass**, set **Translucent background effect** to **Default for the selected theme**, and choose **Entire window**.
+
+This preset uses standard Mica, clears the backgrounds behind the active tab, toolbar, address field, search box, Home, Gallery and scrollbars, and draws a translucent divider beside the navigation pane. It leaves file selection and text rendering to Explorer and the underlying styler.
+
+The preset corresponds to [ExplorerBlurMica](https://github.com/Maplespe/ExplorerBlurMica)'s Mica mode with `clearAddress`, `clearBarBg`, `clearWinUIBg` and `showLine` enabled. It uses the styler's own rendering code. No ExplorerBlurMica DLL is required. If switching from ExplorerBlurMica, unregister it and restart Explorer once to unload it. Running both can interfere with menu and toolbar styling.
+
 ## Match DWMBlurGlass
 
 In the mod settings, set **DWMBlurGlass config.ini** to the full path of your DWMBlurGlass `data\config.ini`. Apply the setting once. After changing colors in DWMBlurGlass, close and reopen the menu.
 
 The mod follows the Windows app theme and reads `activeBlendColor` in light mode and `activeBlendColorDark` in dark mode from the local file. With `useAccentColor=true`, it uses the Windows accent and keeps the configured opacity. It also reads `luminosityOpacity` when present. The mod never writes to the file. The File Explorer window itself uses the original File Explorer Styler background effect selected in settings.
 
-If DWMBlurGlass already applies glass globally, choose **None** for the translucent background effect and **Entire window** for the region. This lets DWMBlurGlass supply the window glass without a second acrylic tint. In light mode, the mod draws the context menu tint over the blur and uses a translucent white highlight for column headings. Windows desktop acrylic adds its own luminosity and texture, so the same tint can look different over different backgrounds.
+If you prefer DWMBlurGlass to supply the window glass directly, choose **None** for the translucent background effect and **Entire window** for the region. This overrides the preset's Mica backdrop. In light mode, the mod draws the context menu tint over the blur and uses a translucent white highlight for column headings. Windows desktop acrylic adds its own luminosity and texture, so the same tint can look different over different backgrounds.
 
 A blank path, missing file or invalid color uses the built-in tint of white at 23% opacity or black at 27%. DWMBlurGlass and [Windows Aero Glass](https://github.com/stephenrblake/windows-aero-glass) are optional.
 
