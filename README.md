@@ -4,6 +4,12 @@ A Windhawk mod for Windows 11 x64 that gives the modern desktop and File Explore
 
 The **…** menu on the Explorer toolbar keeps its native Windows appearance. When upgrading from version 0.1.5 or 0.1.6, remove any custom control styles that target `Grid#SecondaryItemsControlShadowWrapper`.
 
+## Shared menu glass
+
+The file commands and the menu list use a single DWM acrylic surface behind both Windows popups. The mod checks their alignment and shadow margins before switching from the separate WinUI backdrops. Submenus keep their own glass. If the popups do not match, the original backdrops stay in use.
+
+To return to separate blur regions, turn on **Use separate context menu backdrops**. Close open menus before changing settings. The shared surface uses the Windows transient backdrop, so its brightness can differ from the individual menu backdrops.
+
 ## Install
 
 1. Install [Windhawk](https://windhawk.net/). Enable **Transparency effects** in Windows Settings under **Personalization → Colors**.

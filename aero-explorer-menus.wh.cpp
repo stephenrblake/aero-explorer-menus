@@ -2,7 +2,7 @@
 // @id              aero-explorer-menus
 // @name            Aero Explorer Menus
 // @description     Acrylic context menus with DWMBlurGlass tint and an optional full-window Explorer Glass theme
-// @version         0.2.5
+// @version         0.3.1
 // @author          Stephen Blake, based on Windows 11 File Explorer Styler by m417z
 // @github          https://github.com/stephenrblake
 // @homepage        https://github.com/stephenrblake/aero-explorer-menus
@@ -357,6 +357,9 @@ Windows](https://windhawk.net/mods/translucent-windows) mod.
 
 // ==WindhawkModSettings==
 /*
+- disableSharedMenuGlass: false
+  $name: Use separate context menu backdrops
+  $description: Turn off shared glass if the command strip or menu list is misaligned.
 - dwmBlurGlassConfig: ""
   $name: DWMBlurGlass config.ini
   $description: >-
@@ -2363,6 +2366,7 @@ using namespace std::string_view_literals;
 #include <winrt/Windows.Networking.Connectivity.h>
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.System.Power.h>
+#include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.ViewManagement.h>
 
 using namespace winrt::Microsoft::UI::Xaml;
@@ -6036,6 +6040,185 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
     std::unordered_map<Target, Controller> controllers;
     std::wstring configPath;
 
+
+    using Brush = winrt::Windows::UI::Composition::CompositionBrush;
+    using Timer = winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer;
+    winrt::weak_ref<FrameworkElement> command;
+    Timer timer{nullptr};
+    Timer::Tick_revoker tick;
+    HWND glass{};
+    RECT last{};
+    HWND under{};
+    std::unordered_map<Target, Brush> saved;
+    std::unordered_map<Target, Brush> fills;
+    bool updating{};
+    static constexpr auto tag = L"AeroMenus.SharedOwner";
+    struct Pair {
+        HWND below{};
+        RECT bounds{};
+    };
+
+    // The two popup HWNDs include transparent shadow gutters. Their overlap
+    // gives the sum of the two inner gutters, even for an upward-opening menu.
+    static Pair Locate(FrameworkElement const& bar) {
+        if (!bar || !bar.IsLoaded() || !bar.XamlRoot()) return {};
+        double scale = bar.XamlRoot().RasterizationScale();
+        LONG width = lround(bar.ActualWidth()*scale);
+        LONG height = lround(bar.ActualHeight()*scale);
+        if (width < 1 || height < 1) return {};
+        struct Windows {
+            struct Item { HWND hwnd; RECT rect; } items[16];
+            int count{};
+        } windows{};
+        EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM p)->BOOL {
+            auto& list = *reinterpret_cast<Windows*>(p);
+            wchar_t cls[96]{};
+            RECT r{};
+            if (IsWindowVisible(w) && GetClassNameW(w,cls,ARRAYSIZE(cls)) &&
+                (!wcscmp(cls,L"Microsoft.UI.Content.PopupWindowSiteBridge") ||
+                 !wcscmp(cls,L"Xaml_WindowedPopupClass")) &&
+                GetWindowRect(w,&r) && !IsRectEmpty(&r))
+                list.items[list.count++]={w,r};
+            return list.count < 16;
+        },reinterpret_cast<LPARAM>(&windows));
+        static thread_local int lastCount=-1;
+        if (lastCount!=windows.count) {
+            lastCount=windows.count;
+            Wh_SetIntValue(L"SharedMenuCandidates",lastCount);
+        }
+        Pair result{};
+        for (int i=0;i<windows.count;i++) for (int j=i+1;j<windows.count;j++) {
+            const auto& a=windows.items[i];
+            const auto& b=windows.items[j];
+            if (abs(a.rect.left-b.rect.left)>1 || abs(a.rect.right-b.rect.right)>1 ||
+                GetDpiForWindow(a.hwnd)!=GetDpiForWindow(b.hwnd)) continue;
+            RECT overlap{}, bounds{};
+            if (!IntersectRect(&overlap,&a.rect,&b.rect)) continue;
+            LONG gutter=overlap.bottom-overlap.top;
+            LONG w=a.rect.right-a.rect.left-gutter;
+            LONG h1=a.rect.bottom-a.rect.top-gutter;
+            LONG h2=b.rect.bottom-b.rect.top-gutter;
+            if (gutter<0 || gutter>lround(40*scale) ||
+                std::min({abs(h1-height),abs(h2-height),abs(h1+gutter-height),
+                          abs(h2+gutter-height)})>lround(5*scale) ||
+                std::min(abs(w-width),abs(w+gutter-width))>lround(5*scale) || h1<=0 || h2<=0) continue;
+            if (result.below) return {};  // Never guess between multiple flyouts.
+            UnionRect(&bounds,&a.rect,&b.rect);
+            // WinUI medium shadow reserves 10 DIPs left/right, 2 above,
+            // and 18 below. WinUI rounds each inset up independently.
+            LONG side=static_cast<LONG>(ceil(10*scale));
+            LONG top=static_cast<LONG>(ceil(2*scale));
+            if (abs(gutter-top-static_cast<LONG>(ceil(18*scale)))>1) continue;
+            bounds.left+=side;
+            bounds.right-=side;
+            bounds.top+=top;
+            bounds.bottom-=gutter-top;
+            result={b.hwnd,bounds};
+        }
+        return result;
+    }
+
+    void ResetSurface() noexcept {
+        for (auto& [target,brush] : saved) {
+            try { auto it=fills.find(target);
+                if (it!=fills.end() && target.SystemBackdrop()==it->second) target.SystemBackdrop(brush); }
+            catch (...) {}
+        }
+        saved.clear();
+        fills.clear();
+        HWND old=std::exchange(glass,nullptr);
+        if (old && GetPropW(old,tag)==this) {
+            RemovePropW(old,tag);
+            DestroyWindow(old);
+            Wh_SetIntValue(L"SharedMenuHeight",0);
+        }
+        under=nullptr;
+    }
+
+    void StopSharing() noexcept {
+        try { if (timer) timer.Stop(); } catch (...) {}
+        tick.revoke();
+        timer=nullptr;
+        ResetSurface();
+    }
+    ~AeroMenuBackdrop() { StopSharing(); }
+
+    void SyncSurface() noexcept {
+        if (updating) return;
+        updating=true;
+        struct Guard { bool& flag; ~Guard(){ flag=false; } } reset{updating};
+        try {
+            auto bar=command.get();
+            if (!bar) { StopSharing(); return; }
+            auto pair=Locate(bar);
+            if (!pair.below || controllers.size()!=2) {
+                if (glass) ResetSurface();
+                return;
+            }
+            if (glass && GetPropW(glass,tag)!=this) ResetSurface();
+            if (glass && under==pair.below && EqualRect(&last,&pair.bounds) &&
+                IsWindowVisible(glass)) return;
+            if (!glass) {
+                // A stock, non-activating window has no mod WndProc to outlive
+                // the DLL. It stays behind the two real, interactive popups.
+                constexpr DWORD ex=WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|
+                    WS_EX_TRANSPARENT|WS_EX_NOREDIRECTIONBITMAP;
+                glass=CreateWindowExW(ex,L"STATIC",L"",WS_POPUP,0,0,0,0,
+                                      nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+                if (!glass) return;
+                if (!SetPropW(glass,tag,this)) {
+                    DestroyWindow(std::exchange(glass,nullptr));
+                    return;
+                }
+                int kind=4,corner=2;
+                DWORD noBorder=0xfffffffe;
+                BOOL dark=ExplorerUsesDarkTheme();
+                DwmSetWindowAttribute(glass,20,&dark,sizeof(dark));
+                DwmSetWindowAttribute(glass,33,&corner,sizeof(corner));
+                DwmSetWindowAttribute(glass,34,&noBorder,sizeof(noBorder));
+                MARGINS margins{-1};
+                if (FAILED(DwmSetWindowAttribute(glass,38,&kind,sizeof(kind))) ||
+                    FAILED(DwmExtendFrameIntoClientArea(glass,&margins))) {
+                    StopSharing();
+                    return;
+                }
+                for (auto& [target,_] : controllers) {
+                    auto brush=target.SystemBackdrop();
+                    if (!brush) { ResetSurface(); return; }
+                    saved.emplace(target,brush);
+                    auto tint=UseExplorerLightFill() ? winrt::Windows::UI::Color{0,0,0,0}
+                                                    : ReadMenuTint(configPath.c_str(),dark);
+                    fills.emplace(target,brush.Compositor().CreateColorBrush(tint));
+                }
+            }
+            auto r=pair.bounds;
+            if (!SetWindowPos(glass,pair.below,r.left,r.top,r.right-r.left,r.bottom-r.top,
+                              SWP_NOACTIVATE|SWP_SHOWWINDOW|SWP_NOOWNERZORDER)) {
+                ResetSurface();
+                return;
+            }
+            for (auto& [target,fill] : fills) target.SystemBackdrop(fill);
+            under=pair.below;
+            last=r;
+            Wh_SetIntValue(L"SharedMenuProcess",GetCurrentProcessId());
+            Wh_SetIntValue(L"SharedMenuHeight",r.bottom-r.top);
+        } catch (...) { StopSharing(); }
+    }
+    void StartSharing() noexcept {
+        try {
+            if (timer || controllers.size()!=2 || !command.get()) return;
+            auto queue=winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+            if (!queue) return;
+            timer=queue.CreateTimer();
+            timer.Interval(std::chrono::milliseconds(16));
+            tick=timer.Tick(winrt::auto_revoke,[weak=get_weak()](auto&&,auto&&) {
+                if (auto self=weak.get()) self->SyncSurface();
+            });
+            timer.Start();
+            SyncSurface();
+        } catch (...) { StopSharing(); }
+    }
+
     AeroMenuBackdrop() {
         string_setting_unique_ptr path(Wh_GetStringSetting(L"dwmBlurGlassConfig"));
         if (path) configPath = path.get();
@@ -6051,6 +6234,7 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
         if (controller.AddSystemBackdropTarget(target)) {
             ApplyTint(controller, config.Theme(), root);
             controllers.emplace(target, controller);
+            StartSharing();
             Wh_Log(L"Desktop menu acrylic connected");
         } else {
             controller.Close();
@@ -6086,6 +6270,7 @@ struct AeroMenuBackdrop : Media::SystemBackdropT<AeroMenuBackdrop> {
     }
 
     void OnTargetDisconnected(Target const& target) {
+        StopSharing();
         if (auto entry = controllers.extract(target)) {
             entry.mapped().Close();
         }
@@ -9131,7 +9316,10 @@ void ApplyCustomizations(ElementId elementId,
         }
         if (surface && desktopMenu::DesktopAcrylicController::IsSupported() &&
             !winrt::Windows::UI::ViewManagement::AccessibilitySettings().HighContrast()) {
-            auto backdrop = winrt::make<AeroMenuBackdrop>().as<Media::SystemBackdrop>();
+            auto shared = winrt::make_self<AeroMenuBackdrop>();
+            if (element.try_as<muxc::Primitives::CommandBarFlyoutCommandBar>() &&
+                !Wh_GetIntSetting(L"disableSharedMenuGlass")) shared->command=winrt::make_weak(element);
+            auto backdrop = shared.as<Media::SystemBackdrop>();
             resolved.overridesPerVSG[nullptr][surface][L""] = backdrop.as<wf::IInspectable>();
         }
         if (!resolved.overridesPerVSG.empty() && g_entireWindowEffectWndForThread &&
