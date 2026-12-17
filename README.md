@@ -1,6 +1,6 @@
 # Translucent Windows 11 Context Menus
 
-**Version 0.5.4** · Windows 11 x64 · [Windhawk](https://windhawk.net/)
+**Version 1.0** · Windows 11 x64 · [Windhawk](https://windhawk.net/)
 
 This Windhawk mod adds glass to desktop and File Explorer right-click menus in Windows 11. The file commands and the list beneath them share one blurred background. Submenus such as **View** get their own glass with the same tint.
 
@@ -11,7 +11,13 @@ This Windhawk mod adds glass to desktop and File Explorer right-click menus in W
 | [![Desktop menu with View, Sort by and Refresh over bamboo wallpaper](screenshots/desktop.png)](screenshots/desktop.png) | [![Folder context menu with Cut, Copy, Rename and Delete above the folder actions](screenshots/explorer.png)](screenshots/explorer.png) |
 | [View desktop screenshot](screenshots/desktop.png) | [View File Explorer screenshot](screenshots/explorer.png) |
 
-These light-mode screenshots show an earlier build. **Show menu border** is off by default in 0.5.4. Enable it to bring back the thin outline.
+These light-mode screenshots show an earlier build. **Show menu border** is off by default in 1.0. Enable it to bring back the thin outline.
+
+## Version 1.0
+
+This version handles Explorer windows that previously opened transparent menus without blur. It also reduces how often the mod checks popup positions after opening and releases the glass on the menu’s own UI thread.
+
+A brief blink of the blur has occasionally been seen while a menu stays open. If you can reproduce it, please include the menu location, display scaling and Windows build in your issue.
 
 ## Install
 
