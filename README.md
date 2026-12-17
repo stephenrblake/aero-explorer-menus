@@ -37,6 +37,12 @@ Close open context menus before updating the mod or changing its settings. Windh
 | **Show menu border** | Draws a one-pixel outline around the main menu and each submenu. The separator under the command strip stays visible either way. |
 | **DWMBlurGlass config.ini** | Enter the full path to the [DWMBlurGlass](https://github.com/Maplespe/DWMBlurGlass) `data\config.ini` file to use its active light and dark blend colors, opacity and accent preference. Leave it blank for built-in tints. Reopen the menu after a color change. |
 | **Keep native context menus** | Restores Windows rendering while leaving the mod installed. Use this if a menu appears clear or the blur is misaligned. |
+| **Follow DWMBlurGlass blur radius** | On by default. Turn it off to adjust menu blur independently while keeping tint sync. |
+| **Menu blur radius** | Sets the manual and fallback Gaussian blur amount, from 0 to 50. The default is 12. Zero leaves Windows’ underlying backdrop blur in place. |
+
+**How automatic blur works.** In CustomBlur mode, Windows already contributes about 30 units of blur to the host backdrop. The mod adds `sqrt(max(0, customBlurAmount² − 30²))`. At 36 this adds about 19.9. The global slider scales both stages. Below 30, the mod adds no blur and cannot sharpen the existing backdrop. This approximation was measured on Windows 11 with DWMBlurGlass 2.3.2 Beta 3.
+
+AccentBlur uses `blurAmount` when the global override (`customAmount`) is enabled. Other modes and missing or invalid values use **Menu blur radius**. Reopen the menu to pick up changes. DWMBlurGlass controls the Explorer window separately.
 
 The mod reads the DWMBlurGlass configuration without changing it. A separate composition window draws Gaussian blur and one tint layer behind the menu. It adds no noise texture. The desktop menu excludes an empty command strip, and submenus wait for Windows to finish placing them near a screen edge.
 
