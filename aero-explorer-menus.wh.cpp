@@ -2,7 +2,7 @@
 // @id              aero-explorer-menus
 // @name            Aero Explorer Menus
 // @description     Glass for desktop and File Explorer context menus, compatible with File Explorer Styler
-// @version         0.5.2
+// @version         0.5.3
 // @author          Stephen Blake, based on Windows 11 File Explorer Styler by m417z
 // @github          https://github.com/stephenrblake
 // @homepage        https://github.com/stephenrblake/aero-explorer-menus
@@ -591,6 +591,7 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
 
     void StopSharing() noexcept {
         try { if (timer) timer.Stop(); } catch (...) {}
+        waitUntil=0;
         measured=false;
         listLogged=false;
         overflow={};
@@ -662,6 +663,8 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
     DesktopTarget sharedTarget{nullptr};
     LONG lastJoin{};
 
+    ULONGLONG waitUntil{};
+    bool WaitForFlip(RECT const& bounds);
     void SyncSurface() noexcept {
         if (updating || unloading) return;
         updating=true;
@@ -679,6 +682,7 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
                 if (glass) ResetSurface();
                 return;
             }
+            if (submenu && !glass && WaitForFlip(pair.bounds)) return;
             if (glass && GetPropW(glass,tag)!=this) ResetSurface();
             if (glass && under==pair.below && lastJoin==pair.join && EqualRect(&last,&pair.bounds) &&
                 IsWindowVisible(glass)) {
@@ -718,7 +722,7 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
             under=pair.below;
             last=r;
             lastJoin=pair.join;
-            Wh_SetIntValue(submenu?L"ListPid52":L"BarPid52",GetCurrentProcessId());
+            Wh_SetIntValue(submenu?L"ListPid53":L"BarPid53",GetCurrentProcessId());
             Wh_SetIntValue(submenu?L"IndependentListHeight":L"SharedMenuHeight",r.bottom-r.top);
             if (!submenu) Wh_SetIntValue(L"LastDrawnHeight",r.bottom-r.top);
         } catch (...) {
@@ -832,6 +836,33 @@ using MenuBar = muxc::Primitives::CommandBarFlyoutCommandBar;
 using MenuList = muxc::MenuFlyoutPresenter;
 
 static thread_local std::vector<std::shared_ptr<MenuGlass>> menus;
+// WinUI first measures a submenu on its preferred side. Near the monitor
+// edge it can move left on a later layout pass. Do not paint a detached
+// glass rectangle at the provisional location. Never move the real menu.
+bool MenuGlass::WaitForFlip(RECT const& r) {
+    const auto now=GetTickCount64();
+    if (waitUntil && now>=waitUntil) return false;
+    for (const auto& parent:menus) {
+        if (parent.get()==this || parent->submenu || !parent->glass ||
+            !IsWindowVisible(parent->glass)) continue;
+        RECT base=parent->last;
+        if (r.bottom<=base.top || r.top>=base.bottom) continue;
+        MONITORINFO info{sizeof(info)};
+        if (!GetMonitorInfoW(MonitorFromRect(&base,MONITOR_DEFAULTTONEAREST),&info)) continue;
+        LONG width=r.right-r.left;
+        if (base.right+width<=info.rcWork.right || base.left-width<info.rcWork.left) continue;
+        if (r.left<base.left && r.right<=base.left+16) {
+            if (waitUntil) Wh_SetIntValue(L"SubmenuFlipSettled",1);
+            return false;
+        }
+        if (!waitUntil) {
+            waitUntil=now+80;
+            Wh_SetIntValue(L"SubmenuFlipSettled",0);
+        }
+        return true;
+    }
+    return false;
+}
 static std::mutex threadsMutex;
 static std::unordered_set<DWORD> menuThreads;
 
