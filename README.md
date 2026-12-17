@@ -4,9 +4,12 @@
 
 Aero Explorer Menus adds glass to modern desktop and File Explorer right-click menus. The file commands and the list beneath them share one blurred background. Submenus such as **View** get their own glass with the same tint.
 
-| Desktop | File Explorer |
+## Screenshots
+
+| Desktop right-click menu | File Explorer folder menu |
 | :---: | :---: |
-| ![Desktop menu with View, Sort by and Refresh over bamboo wallpaper](screenshots/desktop.png) | ![Folder context menu with the command strip above the list of actions](screenshots/explorer.png) |
+| [![Desktop menu with View, Sort by and Refresh over bamboo wallpaper](screenshots/desktop.png)](screenshots/desktop.png) | [![Folder context menu with Cut, Copy, Rename and Delete above the folder actions](screenshots/explorer.png)](screenshots/explorer.png) |
+| [View desktop screenshot](screenshots/desktop.png) | [View File Explorer screenshot](screenshots/explorer.png) |
 
 These light-mode screenshots show an earlier build. **Show menu border** is off by default in 0.5.4. Enable it to bring back the thin outline.
 
