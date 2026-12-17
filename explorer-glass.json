@@ -15,6 +15,10 @@
   "controlStyles[4].styles[0]": "Background=Transparent",
   "controlStyles[4].styles[1]": "Background@PointerOver=#14FFFFFF",
   "controlStyles[4].styles[2]": "Background@Focused=#20FFFFFF",
+  "controlStyles[5].target": "Grid#SecondaryItemsControlShadowWrapper > CommandBarOverflowPresenter#SecondaryItemsControl > Grid#LayoutRoot",
+  "controlStyles[5].styles[0]": "Background=Transparent",
+  "controlStyles[5].styles[1]": "BorderThickness=0",
+  "controlStyles[5].styles[2]": "CornerRadius=8",
   "styleConstants[0]": "",
   "themeResourceVariables[0]": "",
   "explorerFrameContainerHeight": 0
