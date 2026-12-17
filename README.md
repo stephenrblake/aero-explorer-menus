@@ -48,7 +48,9 @@ The mod reads the DWMBlurGlass configuration without changing it. A separate com
 
 ## Optional File Explorer Glass preset
 
-[Windows 11 File Explorer Styler](https://windhawk.net/mods/windows-11-file-explorer-styler) can run alongside Aero Explorer Menus. The Styler handles the Explorer window and owns its XAML diagnostics connection. Aero Explorer Menus handles the context menus. The toolbar **…** popup keeps its Windows appearance.
+[Windows 11 File Explorer Styler](https://windhawk.net/mods/windows-11-file-explorer-styler) can style the command strip and list independently. Aero Explorer Menus places one blur surface behind both popup windows so the background continues across their join. It tracks popup positions through WinUI hooks and leaves XAML Diagnostics available to the Styler. Explorer Translucent Menus covers classic Win32 menus. This mod targets modern WinUI menus and leaves the toolbar **…** overflow popup alone.
+
+The supplied Styler preset only styles the Explorer window. If you use another theme, check for rules that set the background or offset of `PrimaryItemsRoot`, `OverflowPopup`, `CommandBarOverflowPresenter` or `MenuFlyoutPresenter`. They can cover or shift the shared glass.
 
 1. Save your existing File Explorer Styler settings.
 2. Import [explorer-glass.json](explorer-glass.json) into **Windows 11 File Explorer Styler**. A full import replaces existing rules. To keep other customizations, merge the five control styles manually.
