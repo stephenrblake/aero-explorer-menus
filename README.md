@@ -14,9 +14,9 @@ These screenshots show an earlier build in light mode. The tint follows your DWM
 
 ## Shared menu glass
 
-The file commands and the menu list use a single DWM blur surface behind both Windows popups. The mod checks their alignment and shadow margins before switching from the separate WinUI backdrops. Submenus keep their own glass. If the popups do not match, the original backdrops stay in use.
+The experimental 0.5 build draws Gaussian blur and a single DWMBlurGlass tint in an independent composition window behind the command strip and menu list. Submenus get their own surface. An empty command strip is excluded from the desktop menu. No noise texture is added.
 
-To return to separate blur regions, turn on **Use separate context menu backdrops**. Close open menus before changing settings. The shared surface uses a Gaussian blur with no added noise texture. A single DWMBlurGlass tint covers both sections. One rounded outline follows the outer edge, with a thin separator between visible sections. When Windows reserves an empty command row, the glass stops at the menu list. Submenus start with the configured tint.
+The mod opts out of the default WinUI material before a presenter loads. It does not supply a custom SystemBackdrop controller or handle target connections. If the popup geometry cannot be matched, the menu may appear clear. Turn on **Keep native context menus** to disable custom rendering. Close all menus before changing settings or updating.
 
 ## Install
 
@@ -28,13 +28,13 @@ Version 0.4 separates the menu code from Explorer window styling. The mod looks 
 
 ## Optional Explorer Glass preset
 
-The [Explorer Glass preset](explorer-glass.json) belongs to Windows 11 File Explorer Styler. It selects Mica for the whole window and clears the tab, address bar, search box, command bar, Home, Gallery and details backgrounds. The stock styler controls native separators and column highlighting. Aero Explorer Menus does not change those elements.
+The [Explorer Glass preset](explorer-glass.json) belongs to Windows 11 File Explorer Styler. It sets the whole-window effect to **None** so DWMBlurGlass can render the extended frame without an additional Mica or acrylic layer. It clears the tab, address bar, search box, command bar, Home, Gallery and details backgrounds. The stock styler controls native separators and column highlighting. Aero Explorer Menus does not change those elements.
 
 To use the preset, install Windows 11 File Explorer Styler and save a copy of its settings. Import the preset into **that mod**. Importing a full preset replaces existing rules. To preserve a customized setup, merge the five control styles manually and leave out any previous menu rules that would paint a second background. The preset does not require ExplorerBlurMica.
 
 ## Match DWMBlurGlass
 
-Set **DWMBlurGlass config.ini** to the full path of the DWMBlurGlass configuration file. Reopen the menu after changing the colors. The mod reads the active light or dark blend color, the accent option and the configured opacity. Separate acrylic backdrops also read the luminosity setting. The mod does not write to this file.
+Set **DWMBlurGlass config.ini** to the full path of the DWMBlurGlass configuration file. Reopen the menu after changing the colors. The mod reads the active light or dark blend color, the accent option and the configured opacity. The mod does not write to this file.
 
 ## Credits and license
 

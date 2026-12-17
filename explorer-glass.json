@@ -1,6 +1,6 @@
 {
   "theme": "",
-  "backgroundTranslucentEffect": "mica",
+  "backgroundTranslucentEffect": "none",
   "backgroundTranslucentEffectRegion": "",
   "xamlDiagnosticsHandling": "alert",
   "controlStyles[0].target": "TabViewItem > Grid#LayoutRoot > Canvas > Microsoft.UI.Xaml.Shapes.Path#SelectedBackgroundPath",
