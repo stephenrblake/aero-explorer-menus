@@ -1,41 +1,50 @@
 # Aero Explorer Menus
 
-A Windhawk mod for Windows 11 x64 that gives the modern desktop and File Explorer right-click menus a blurred background. The command strip, menu list and submenus such as **View** share a tint, even when focus moves between them.
+**Version 0.5.4** · Windows 11 x64 · [Windhawk](https://windhawk.net/)
 
-The **…** menu on the Explorer toolbar keeps its native Windows appearance. When upgrading from version 0.1.5 or 0.1.6, remove any custom control styles that target `Grid#SecondaryItemsControlShadowWrapper`.
-
-## Screenshots
+Aero Explorer Menus adds glass to modern desktop and File Explorer right-click menus. The file commands and the list beneath them share one blurred background. Submenus such as **View** get their own glass with the same tint.
 
 | Desktop | File Explorer |
 | :---: | :---: |
-| ![Desktop context menu over green bamboo wallpaper](screenshots/desktop.png) | ![Folder context menu with Cut, Copy, Rename and Delete above the menu items](screenshots/explorer.png) |
+| ![Desktop menu with View, Sort by and Refresh over bamboo wallpaper](screenshots/desktop.png) | ![Folder context menu with the command strip above the list of actions](screenshots/explorer.png) |
 
-These screenshots show an earlier build in light mode. The tint follows your DWMBlurGlass settings.
-
-## Shared menu glass
-
-The experimental 0.5 build draws Gaussian blur and a single DWMBlurGlass tint in an independent composition window behind the command strip and menu list. Submenus get their own surface. An empty command strip is excluded from the desktop menu. No noise texture is added.
-
-The mod opts out of the default WinUI material before a presenter loads. It does not supply a custom SystemBackdrop controller or handle target connections. If the popup geometry cannot be matched, the menu may appear clear. Turn on **Keep native context menus** to disable custom rendering. Close all menus before changing settings or updating.
+These light-mode screenshots show an earlier build. **Show menu border** is off by default in 0.5.4. Enable it to bring back the thin outline.
 
 ## Install
 
-1. Install [Windhawk](https://windhawk.net/) on Windows 11 x64 and enable Windows transparency effects.
-2. Create a new mod from [aero-explorer-menus.wh.cpp](aero-explorer-menus.wh.cpp), compile it and enable it. Close any open context menus before updating.
-3. Right-click a file, then right-click the desktop and open **View**. The first menu may appear before Windhawk finishes fetching WinUI symbols. Reopen it after the download.
+1. Install Windhawk and turn on **Settings → Personalization → Colors → Transparency effects**.
+2. Open [aero-explorer-menus.wh.cpp](aero-explorer-menus.wh.cpp) and copy the entire file.
+3. In Windhawk, select **Create a new mod**, replace the sample code, compile and enable the mod.
+4. Right-click a folder in File Explorer. Then right-click an empty area of the desktop and hover over **View**.
 
-Version 0.4 separates the menu code from Explorer window styling. The mod looks for WinUI flyout presenters in Explorer and leaves the XAML Diagnostics connection free for [Windows 11 File Explorer Styler](https://windhawk.net/mods/windows-11-file-explorer-styler). It relies on Windows App Runtime symbols, which can change between Windows builds. If required hooks are unavailable, Windows keeps its native menus.
+Close open context menus before updating the mod or changing its settings. Windhawk may need to download WinUI symbols the first time it runs. If the first menu looks ordinary, wait for the download and open it again.
 
-## Optional Explorer Glass preset
+## Settings
 
-The [Explorer Glass preset](explorer-glass.json) belongs to Windows 11 File Explorer Styler. It sets the whole-window effect to **None** so DWMBlurGlass can render the extended frame without an additional Mica or acrylic layer. It clears the tab, address bar, search box, command bar, Home, Gallery and details backgrounds. The stock styler controls native separators and column highlighting. Aero Explorer Menus does not change those elements.
+| Setting | Effect |
+| --- | --- |
+| **Show menu border** | Draws a one-pixel outline around the main menu and each submenu. The separator under the command strip stays visible either way. |
+| **DWMBlurGlass config.ini** | Enter the full path to the [DWMBlurGlass](https://github.com/Maplespe/DWMBlurGlass) `data\config.ini` file to use its active light and dark blend colors, opacity and accent preference. Leave it blank for built-in tints. Reopen the menu after a color change. |
+| **Keep native context menus** | Restores Windows rendering while leaving the mod installed. Use this if a menu appears clear or the blur is misaligned. |
 
-To use the preset, install Windows 11 File Explorer Styler and save a copy of its settings. Import the preset into **that mod**. Importing a full preset replaces existing rules. To preserve a customized setup, merge the five control styles manually and leave out any previous menu rules that would paint a second background. The preset does not require ExplorerBlurMica.
+The mod reads the DWMBlurGlass configuration without changing it. A separate composition window draws Gaussian blur and one tint layer behind the menu. It adds no noise texture. The desktop menu excludes an empty command strip, and submenus wait for Windows to finish placing them near a screen edge.
 
-## Match DWMBlurGlass
+## Optional File Explorer Glass preset
 
-Set **DWMBlurGlass config.ini** to the full path of the DWMBlurGlass configuration file. Reopen the menu after changing the colors. The mod reads the active light or dark blend color, the accent option and the configured opacity. The mod does not write to this file.
+[Windows 11 File Explorer Styler](https://windhawk.net/mods/windows-11-file-explorer-styler) can run alongside Aero Explorer Menus. The Styler handles the Explorer window and owns its XAML diagnostics connection. Aero Explorer Menus handles the context menus. The toolbar **…** popup keeps its Windows appearance.
+
+1. Save your existing File Explorer Styler settings.
+2. Import [explorer-glass.json](explorer-glass.json) into **Windows 11 File Explorer Styler**. A full import replaces existing rules. To keep other customizations, merge the five control styles manually.
+3. Leave the Styler’s background effect set to **None** when DWMBlurGlass supplies the window blur. Reopen Explorer.
+
+The preset clears backgrounds behind the selected tab, address and search fields, command bar, Home, Gallery and details pane. It works without ExplorerBlurMica. Remove older rules that paint another menu background, including any rule for `Grid#SecondaryItemsControlShadowWrapper` from versions 0.1.5 or 0.1.6.
+
+For Start, Search, Settings, notifications and taskbar jump lists, see [Windows Aero Glass](https://github.com/stephenrblake/windows-aero-glass).
+
+## Compatibility
+
+The mod depends on WinUI symbols in the Windows App Runtime. If the required symbols are unavailable, Windows keeps its native menus. A Windows update can also change popup dimensions. If the glass no longer fits, enable **Keep native context menus** and include the Windows build, display scaling and affected menu in a [bug report](https://github.com/stephenrblake/aero-explorer-menus/issues).
 
 ## Credits and license
 
-Derived from [Windows 11 File Explorer Styler](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/windows-11-file-explorer-styler.wh.cpp) by m417z. The Gaussian effect code credits TranslucentTB. [Explorer Command Bar](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/explorer-command-bar.wh.cpp) documents the compatibility approach of leaving XAML Diagnostics to other mods. Distributed under the [GNU GPL v3](LICENSE).
+Derived from [Windows 11 File Explorer Styler](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/windows-11-file-explorer-styler.wh.cpp) by [m417z](https://github.com/m417z). The Gaussian blur code credits TranslucentTB. [Explorer Command Bar](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/explorer-command-bar.wh.cpp) documents how to leave XAML diagnostics available to other mods. Distributed under the [GNU GPL v3](LICENSE).

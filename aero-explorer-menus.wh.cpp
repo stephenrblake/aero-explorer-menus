@@ -2,7 +2,7 @@
 // @id              aero-explorer-menus
 // @name            Aero Explorer Menus
 // @description     Glass for desktop and File Explorer context menus, compatible with File Explorer Styler
-// @version         0.5.3
+// @version         0.5.4
 // @author          Stephen Blake, based on Windows 11 File Explorer Styler by m417z
 // @github          https://github.com/stephenrblake
 // @homepage        https://github.com/stephenrblake/aero-explorer-menus
@@ -32,6 +32,9 @@ symbols. Windows versions without matching symbols keep their native menus.
 - disableSharedMenuGlass: false
   $name: Keep native context menus
   $description: Turn off shared glass if the command strip or menu list is misaligned.
+- showMenuBorder: false
+  $name: Show menu border
+  $description: Draw a thin outline around desktop and Explorer menus and their submenus. The separator under the command strip stays visible either way.
 - dwmBlurGlassConfig: ""
   $name: DWMBlurGlass config.ini
   $description: >-
@@ -639,25 +642,31 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
         auto overlay=root.Children().First().Current().as<comp::SpriteVisual>();
         float w=static_cast<float>(bounds.right-bounds.left);
         float h=static_cast<float>(bounds.bottom-bounds.top);
-        auto outline=compositor.CreateRoundedRectangleGeometry();
-        outline.Offset({0.5f,0.5f});
-        outline.Size({w-1,h-1});
-        float radius=8.f*scale-0.5f;
-        outline.CornerRadius({radius,radius});
-        auto stroke=compositor.CreateSpriteShape(outline);
         using Color=winrt::Windows::UI::Color;
-        stroke.StrokeBrush(compositor.CreateColorBrush(dark ? Color{54,255,255,255} : Color{44,0,0,0}));
-        stroke.StrokeThickness(1.f);
-        auto frame=compositor.CreateShapeVisual();
-        frame.Size({w,h});
-        frame.Shapes().Append(stroke);
-        auto line=compositor.CreateSpriteVisual();
-        line.Size({w-2.f,1.f});
-        line.Offset({1.f,static_cast<float>(join-bounds.top-1),0.f});
-        line.Brush(compositor.CreateColorBrush(dark ? Color{38,255,255,255} : Color{28,0,0,0}));
         overlay.Children().RemoveAll();
-        overlay.Children().InsertAtTop(frame);
-        if (join>bounds.top && join<bounds.bottom) overlay.Children().InsertAtTop(line);
+        const bool showBorder=Wh_GetIntSetting(L"showMenuBorder")!=0;
+        if (showBorder) {
+            auto outline=compositor.CreateRoundedRectangleGeometry();
+            outline.Offset({0.5f,0.5f});
+            outline.Size({w-1,h-1});
+            float radius=8.f*scale-0.5f;
+            outline.CornerRadius({radius,radius});
+            auto stroke=compositor.CreateSpriteShape(outline);
+            stroke.StrokeBrush(compositor.CreateColorBrush(dark ? Color{54,255,255,255} : Color{44,0,0,0}));
+            stroke.StrokeThickness(1.f);
+            auto frame=compositor.CreateShapeVisual();
+            frame.Size({w,h});
+            frame.Shapes().Append(stroke);
+            overlay.Children().InsertAtTop(frame);
+        }
+        if (join>bounds.top && join<bounds.bottom) {
+            const float inset=showBorder ? 1.f : 0.f;
+            auto line=compositor.CreateSpriteVisual();
+            line.Size({w-2.f*inset,1.f});
+            line.Offset({inset,static_cast<float>(join-bounds.top-1),0.f});
+            line.Brush(compositor.CreateColorBrush(dark ? Color{38,255,255,255} : Color{28,0,0,0}));
+            overlay.Children().InsertAtTop(line);
+        }
     }
 
     DesktopTarget sharedTarget{nullptr};
@@ -774,8 +783,10 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
             if (auto grid=node.try_as<muxc::Grid>();grid && grid.Background()==entry.clear) {
                 grid.Background(entry.previous);
                 grid.BorderThickness(entry.thickness);
-            } else if (auto border=node.try_as<muxc::Border>();border && border.Background()==entry.clear)
+            } else if (auto border=node.try_as<muxc::Border>();border && border.Background()==entry.clear) {
                 border.Background(entry.previous);
+                border.BorderThickness(entry.thickness);
+            }
         } catch (...) {}
     }
     void ClearLayers(FrameworkElement const& node,int depth=0);
@@ -891,8 +902,9 @@ void MenuGlass::ClearLayers(FrameworkElement const& node,int depth) {
     if (submenu && depth==1) {
         if (auto border=node.try_as<muxc::Border>()) {
             auto clear=Media::SolidColorBrush({0,0,0,0});
-            layers.push_back({winrt::make_weak(node),border.Background(),clear,{}});
+            layers.push_back({winrt::make_weak(node),border.Background(),clear,border.BorderThickness()});
             border.Background(clear);
+            border.BorderThickness({0,0,0,0});
         }
         return;
     }
