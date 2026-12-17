@@ -1,8 +1,8 @@
-# Aero Explorer Menus
+# Translucent Windows 11 Context Menus
 
 **Version 0.5.4** · Windows 11 x64 · [Windhawk](https://windhawk.net/)
 
-Aero Explorer Menus adds glass to modern desktop and File Explorer right-click menus. The file commands and the list beneath them share one blurred background. Submenus such as **View** get their own glass with the same tint.
+This Windhawk mod adds glass to desktop and File Explorer right-click menus in Windows 11. The file commands and the list beneath them share one blurred background. Submenus such as **View** get their own glass with the same tint.
 
 ## Screenshots
 
@@ -14,6 +14,8 @@ Aero Explorer Menus adds glass to modern desktop and File Explorer right-click m
 These light-mode screenshots show an earlier build. **Show menu border** is off by default in 0.5.4. Enable it to bring back the thin outline.
 
 ## Install
+
+Windhawk lists the mod as **Aero Explorer Menus**. If you already have it installed, the repository rename requires no changes.
 
 1. Install Windhawk and turn on **Settings → Personalization → Colors → Transparency effects**.
 2. Open [aero-explorer-menus.wh.cpp](aero-explorer-menus.wh.cpp) and copy the entire file.
@@ -46,7 +48,7 @@ For Start, Search, Settings, notifications and taskbar jump lists, see [Windows 
 
 ## Compatibility
 
-The mod depends on WinUI symbols in the Windows App Runtime. If the required symbols are unavailable, Windows keeps its native menus. A Windows update can also change popup dimensions. If the glass no longer fits, enable **Keep native context menus** and include the Windows build, display scaling and affected menu in a [bug report](https://github.com/stephenrblake/aero-explorer-menus/issues).
+The mod depends on WinUI symbols in the Windows App Runtime. If the required symbols are unavailable, Windows keeps its native menus. A Windows update can also change popup dimensions. If the glass no longer fits, enable **Keep native context menus** and include the Windows build, display scaling and affected menu in a [bug report](https://github.com/stephenrblake/translucent-win11-context-menus/issues).
 
 ## Credits and license
 
